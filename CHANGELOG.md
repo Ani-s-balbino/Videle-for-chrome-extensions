@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0 — 16/12/2026
+- Item "Abrir o Videle" no menu de contexto (tecla Aplicação, Shift+F10, botão direito); atalho Alt+Shift+V documentado.
 - Phonon: modelo português e vozes Isadora (padrão), Rafaela, Kaua e Lira incluídos na extensão (catálogo único em `src/phonon/catalog.ts`).
 - Carregamento sob demanda, sem carregamentos simultâneos, instância reaproveitada e liberada ao trocar de motor.
 - Validação de compatibilidade voz × modelo (embedding) antes de carregar.

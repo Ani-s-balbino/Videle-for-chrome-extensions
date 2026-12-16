@@ -28,7 +28,8 @@ usamos documento offscreen (ele é encerrado após 30 s sem áudio, o que descar
 | `storage` | Preferências, sessão e credencial (com aviso de risco). |
 | `scripting` | Injetar `video-bridge` na aba quando o usuário inicia. |
 | `tts` | Vozes do sistema (SAPI 5 no Windows). |
-| `activeTab` | Acesso temporário à aba ao clicar no ícone. |
+| `activeTab` | Acesso temporário à aba ao clicar no ícone, usar o atalho ou o item do menu de contexto. |
+| `contextMenus` | Item "Abrir o Videle" no menu de contexto da página (tecla Aplicação, Shift+F10, botão direito), pedido de Ani para acesso por teclado e leitor de tela. Não lê o conteúdo da página. |
 | `optional_host_permissions: <all_urls>` | Pedido **por domínio**, no clique em "Conectar ao vídeo"; nada é concedido na instalação. |
 | `host_permissions: https://generativelanguage.googleapis.com/*` | Chamadas ao Gemini (somente após consentimento). |
 

@@ -42,3 +42,8 @@ comercial do pacote; os pesos ficam fora do git. Carregamento sob demanda, inst�
 trocar de motor. Reprodução por `stream()` no `PcmPlayer` compartilhado (primeira fala em ~0,5 s após carregar, contra
 esperar a frase inteira com `synthWav`). O fluxo de arquivos do usuário continua como opção avançada.
 Voz Lira: incluída a pedido de Ani; embedding compatível (ba7a5a45@300), mas fora do catálogo oficial; origem e licença a confirmar.
+
+## D-009 · Atalho e menu de contexto para abrir o painel (16/12/2026, pedido de Ani)
+Atalho `_execute_action` (padrão Alt+Shift+V; Chrome e NVDA não usam essa combinação; alterável em
+chrome://extensions/shortcuts) e item "Abrir o Videle" no menu de contexto da página, que abre o painel com
+`chrome.sidePanel.open` no próprio gesto. Nova permissão `contextMenus` (não dá acesso ao conteúdo da página).
