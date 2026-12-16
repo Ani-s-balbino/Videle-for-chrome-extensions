@@ -13,28 +13,32 @@
     <p id="status" role="status" aria-live="polite" aria-atomic="true" class="status">Nenhum vídeo conectado.</p>
     <button type="button" id="stop-voice" class="danger" aria-keyshortcuts="Escape">Parar voz</button>
     <button type="button" id="deactivate" aria-keyshortcuts="Alt+Shift+V" aria-describedby="deactivate-hint">Desativar o Videle</button>
-    <p id="deactivate-hint" class="muted">Fecha o painel e para voz, audiodescrição, captura e análise. A sessão atual fica guardada até fechar o Chrome. Também pelo atalho <span id="toggle-shortcut">Alt+Shift+V</span> ou pela tecla Aplicação, item Desativar o Videle.</p>
+    <p id="deactivate-hint" class="muted" hidden>Fecha o painel e para voz, audiodescrição, captura e análise. A sessão atual fica guardada até fechar o Chrome. Também pelo atalho <span id="toggle-shortcut">Alt+Shift+V</span> ou pela tecla Aplicação, item Desativar o Videle.</p>
   </header>
 
   <main>
     <section aria-labelledby="h-video" class="card">
-      <h2 id="h-video">Vídeo</h2>
+      <h2 id="h-video"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-video">Vídeo</button></h2>
+      <div id="body-video" class="collapsible-body">
       <p id="video-info">Abra uma página com vídeo e conecte o Videle a ela.</p>
       <div class="row">
         <button type="button" id="connect">Conectar ao vídeo desta aba</button>
         <button type="button" id="grant-frames" hidden>Permitir acesso ao player</button>
         <button type="button" id="copy-diagnostic">Copiar diagnóstico da página</button>
       </div>
-      <pre id="diagnostic-text" class="muted" tabindex="0" aria-label="Diagnóstico da página" hidden></pre>
+      <pre id="diagnostic-text" class="muted diag" tabindex="0" aria-label="Diagnóstico da página" hidden></pre>
+      <button type="button" id="hide-diagnostic" hidden>Ocultar diagnóstico</button>
       <div id="video-choice" hidden>
         <label for="video-select">Esta página tem mais de um vídeo. Escolha qual analisar:</label>
         <select id="video-select"></select>
       </div>
       <p id="player-time" class="muted"></p>
+      </div>
     </section>
 
     <section aria-labelledby="h-analysis" class="card">
-      <h2 id="h-analysis">Análise</h2>
+      <h2 id="h-analysis"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-analysis">Análise</button></h2>
+      <div id="body-analysis" class="collapsible-body">
       <div>
         <label for="source">Fonte do conteúdo</label>
         <select id="source" aria-describedby="source-auto">
@@ -60,10 +64,12 @@
         <button type="button" id="cancel-analysis" hidden>Cancelar análise</button>
       </div>
       <p id="coverage" class="muted"></p>
+      </div>
     </section>
 
     <section aria-labelledby="h-ad" class="card">
-      <h2 id="h-ad">Audiodescrição falada</h2>
+      <h2 id="h-ad"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-ad" data-default="closed">Audiodescrição falada</button></h2>
+      <div id="body-ad" class="collapsible-body">
       <label for="sync-mode">Modo</label>
       <select id="sync-mode">
         <option value="pause">Pausar o vídeo e descrever</option>
@@ -81,16 +87,18 @@
       </div>
       <p id="ad-sync-hint" class="muted">Atalho: <span id="sync-shortcut">Alt+Shift+S</span>, funciona também com o foco na página do vídeo. Para trocar, abra chrome://extensions/shortcuts.</p>
       <p id="now-speaking" class="muted"></p>
+      </div>
     </section>
 
-    <section id="tabs" aria-label="Resultados" class="card" tabindex="-1">
+    <section id="tabs" aria-labelledby="h-results" class="card" tabindex="-1">
+      <h2 id="h-results"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-results">Resultados</button></h2>
+      <div id="body-results" class="collapsible-body">
       <div role="tablist" aria-label="Resultados" class="tablist">
         <button role="tab" id="tab-transcript" aria-controls="panel-transcript" aria-selected="true">Transcrição</button>
         <button role="tab" id="tab-description" aria-controls="panel-description" aria-selected="false" tabindex="-1">Audiodescrição</button>
         <button role="tab" id="tab-descriptive" aria-controls="panel-descriptive" aria-selected="false" tabindex="-1">Descritiva</button>
         <button role="tab" id="tab-index" aria-controls="panel-index" aria-selected="false" tabindex="-1">Índice</button>
         <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">Chat</button>
-        <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
       </div>
 
       <div role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" tabindex="0">
@@ -156,8 +164,16 @@
         </div>
       </div>
 
-      <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden>
-        <h3>Chave do Gemini</h3>
+      </div>
+    </section>
+
+    <section id="settings" aria-labelledby="h-settings" class="card" tabindex="-1">
+      <h2 id="h-settings"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-settings" data-default="closed">Configurações</button></h2>
+      <div id="body-settings" class="collapsible-body">
+        <section class="sub" aria-labelledby="h-key">
+          <h3 id="h-key"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-key" data-default="closed">Chave do Gemini</button></h3>
+          <div id="body-key" class="collapsible-body">
+
         <p>Sua chave da API é uma credencial pessoal. Por padrão, o Videle a usa só enquanto o Chrome estiver aberto e não a grava no disco. Use uma chave própria, dedicada ao Videle, com cota limitada. O nível gratuito do Gemini pode usar o conteúdo enviado para melhorar produtos do Google. O Videle nunca pede senha, cookie ou login do YouTube, Instagram, TikTok ou de plataformas acadêmicas.</p>
         <label for="api-key">Chave da API</label>
         <input type="password" id="api-key" autocomplete="off" spellcheck="false" />
@@ -168,17 +184,28 @@
         <p id="remember-key-warn" class="warn">Se você escolher lembrar, a chave fica gravada neste navegador. Esse armazenamento não é um cofre criptográfico e não elimina o risco de acesso por software malicioso ou por alguém com acesso ao seu perfil do Chrome.</p>
         <div class="row">
           <button type="button" id="save-key">Usar esta chave</button>
+          <button type="button" id="test-key" aria-describedby="test-key-hint">Testar chave</button>
           <button type="button" id="remove-key">Remover chave</button>
         </div>
         <p id="key-state" class="muted"></p>
+        <p id="test-key-hint" class="muted">Testar chave pergunta ao Google se a chave e o modelo de análise funcionam. Só a chave é enviada, nenhum conteúdo de vídeo. O teste também roda sozinho ao usar uma chave nova.</p>
+        <p id="key-test" class="muted"></p>
+          </div>
+        </section>
+        <section class="sub" aria-labelledby="h-models">
+          <h3 id="h-models"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-models" data-default="closed">Modelos</button></h3>
+          <div id="body-models" class="collapsible-body">
 
-        <h3>Modelos</h3>
         <label for="analysis-model">Modelo de análise</label>
         <input type="text" id="analysis-model" spellcheck="false" />
         <label for="tts-model">Modelo de voz Gemini</label>
         <input type="text" id="tts-model" spellcheck="false" />
+          </div>
+        </section>
+        <section class="sub" aria-labelledby="h-voice">
+          <h3 id="h-voice"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-voice" data-default="closed">Voz</button></h3>
+          <div id="body-voice" class="collapsible-body">
 
-        <h3>Voz</h3>
         <label for="engine">Motor de voz</label>
         <select id="engine">
           <option value="chrome">Vozes do sistema (local)</option>
@@ -202,10 +229,12 @@
         <div class="row">
           <button type="button" id="test-voice">Testar voz</button>
         </div>
-
-        <section aria-labelledby="h-phonon" class="sub">
-          <h3 id="h-phonon">Phonon local</h3>
-          <p>O Phonon gera a voz no seu computador. Nada é enviado à internet. O modelo em português e as vozes Isadora, Rafaela e Kaua vêm com a extensão (Gradium, licença CC BY-NC 4.0: uso não comercial). O modelo é carregado só quando a voz Phonon for usada pela primeira vez, ou pelo botão abaixo.</p>
+          </div>
+        </section>
+        <section class="sub" aria-labelledby="h-phonon">
+          <h3 id="h-phonon"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-phonon" data-default="closed">Phonon local</button></h3>
+          <div id="body-phonon" class="collapsible-body">
+                    <p>O Phonon gera a voz no seu computador. Nada é enviado à internet. O modelo em português e as vozes Isadora, Rafaela e Kaua vêm com a extensão (Gradium, licença CC BY-NC 4.0: uso não comercial). O modelo é carregado só quando a voz Phonon for usada pela primeira vez, ou pelo botão abaixo.</p>
           <p>Status: <strong id="phonon-status">não carregado</strong></p>
           <p id="phonon-message" class="muted"></p>
           <div class="row">
@@ -232,9 +261,12 @@
             <input type="file" id="phonon-model-input" webkitdirectory multiple hidden />
             <input type="file" id="phonon-voice-input" accept=".safetensors" hidden />
           </details>
+          </div>
         </section>
+        <section class="sub" aria-labelledby="h-export">
+          <h3 id="h-export"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-export" data-default="closed">Exportar</button></h3>
+          <div id="body-export" class="collapsible-body">
 
-        <h3>Exportar</h3>
         <div class="row wrap">
           <button type="button" data-export="txt">Transcrição (TXT)</button>
           <button type="button" data-export="txt-times">Transcrição com tempos (TXT)</button>
@@ -244,8 +276,12 @@
           <button type="button" data-export="vtt-description">Audiodescrição (VTT)</button>
           <button type="button" data-export="json">Dados (JSON)</button>
         </div>
+          </div>
+        </section>
+        <section class="sub" aria-labelledby="h-privacy">
+          <h3 id="h-privacy"><button type="button" class="disclosure" aria-expanded="true" aria-controls="body-privacy" data-default="closed">Privacidade e dados</button></h3>
+          <div id="body-privacy" class="collapsible-body">
 
-        <h3>Privacidade e dados</h3>
         <p>A sessão atual (transcrição, audiodescrição, índice e conversa) é temporária: fica só na memória do Chrome e some ao encerrar a sessão ou fechar o navegador. Nada vira histórico sem você pedir. As preferências de voz e acessibilidade ficam guardadas neste computador. Apagar aqui não apaga o que já foi enviado ao Google; isso segue a política do Gemini.</p>
         <p id="session-saved-state" class="muted"></p>
         <div class="row wrap">
@@ -259,6 +295,8 @@
           <button type="button" id="reset-prefs">Redefinir preferências</button>
           <button type="button" id="clear-all" class="danger">Apagar todos os dados do Videle</button>
         </div>
+          </div>
+        </section>
       </div>
     </section>
   </main>

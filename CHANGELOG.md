@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.5 — 16/12/2026 (painel com seções recolhíveis; diagnóstico do Gemini)
+- Corrigido: depois de "Copiar diagnóstico da página", o painel ficava com o dobro da largura, com rolagem horizontal e texto cortado (o texto do diagnóstico não quebrava linha e alargava todas as seções). Agora o diagnóstico quebra linha, tem o botão "Ocultar diagnóstico" e nada no painel fica mais largo que ele.
+- Seções recolhíveis: Vídeo, Análise, Audiodescrição falada, Resultados e Configurações têm um botão no título que abre e fecha (Enter ou Espaço; o NVDA anuncia "recolhido" ou "expandido" e a navegação por títulos continua). O Videle lembra quais estavam abertas.
+- Configurações saiu das abas de resultados e virou uma seção própria, fechada por padrão, dividida em Chave do Gemini, Modelos, Voz, Phonon local, Exportar e Privacidade e dados, cada uma recolhível. Sem chave, "Analisar vídeo" abre a parte da chave e põe o foco no campo.
+- O texto longo do botão "Desativar o Videle" não ocupa mais o topo; continua sendo lido pelo leitor de tela como descrição do botão.
+- Gemini: novo botão "Testar chave" (roda sozinho ao usar uma chave nova). Ele só lê a ficha do modelo no Google, sem enviar conteúdo, e diz se a chave e o modelo funcionam ou o motivo exato da recusa.
+- Gemini: as mensagens de erro agora trazem o código do Google (por exemplo HTTP 503 ou ACCESS_TOKEN_TYPE_UNSUPPORTED). Erros de servidor (500 a 504, modelo sobrecarregado) são tentados de novo duas vezes antes de avisar. Chave "AQ." recusada pelo tipo e modelo inexistente têm mensagens próprias. O diagnóstico da página inclui o resultado do teste da chave e o último erro do Gemini (sem a chave).
+
 ## 0.4.4 — 16/12/2026 (chaves novas do Gemini)
 - Corrigido: o Videle recusava as chaves novas do Google AI Studio (desde maio de 2026 elas começam com "AQ." e têm ponto) com "Isso não parece uma chave do Gemini". Agora aceita os dois formatos (AQ. e AIza) e tira sozinho espaços, quebras de linha e aspas que vêm ao copiar.
 - `docs/CHAVE-GEMINI.md`: explica os dois formatos.

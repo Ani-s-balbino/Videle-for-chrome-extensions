@@ -9,6 +9,8 @@ import { GEMINI_BASE } from './config';
 
 export type GeminiErrorCode =
   | 'invalid-key'
+  | 'key-type'
+  | 'model-not-found'
   | 'permission'
   | 'quota'
   | 'unavailable'
@@ -21,9 +23,12 @@ export type GeminiErrorCode =
 
 const MESSAGES: Record<GeminiErrorCode, string> = {
   'invalid-key': 'A chave do Gemini foi recusada. Confira a chave nas Configurações.',
+  'key-type':
+    'O Google recusou o tipo desta chave (ACCESS_TOKEN_TYPE_UNSUPPORTED). Isso tem acontecido com chaves novas "AQ." que não estão ligadas a um projeto com a Gemini API. No Google AI Studio, em Get API key, confira se a chave pertence a um projeto e se não está restrita a outra API; se continuar, crie outra chave dentro desse projeto.',
+  'model-not-found': 'O Google não encontrou o modelo configurado. Confira o nome do modelo nas Configurações.',
   permission: 'A chave não tem permissão para este modelo ou recurso. Verifique o projeto no Google AI Studio.',
   quota: 'Limite de uso ou cota do Gemini atingido. Tente mais tarde ou revise o plano da sua chave.',
-  unavailable: 'O serviço do Gemini está indisponível no momento. Tente novamente em alguns minutos.',
+  unavailable: 'O Gemini respondeu com erro do servidor (indisponível ou sobrecarregado). O Videle já tentou de novo. Tente em alguns minutos ou troque o modelo de análise.',
   blocked: 'O provedor recusou processar este conteúdo.',
   'bad-request': 'O provedor não aceitou a requisição. O modelo configurado pode não existir ou não aceitar este tipo de entrada.',
   network: 'Sem conexão com o Gemini. Verifique a internet.',
@@ -36,8 +41,31 @@ export class GeminiError extends Error {
   constructor(
     public code: GeminiErrorCode,
     public detail = '',
+    /** Status HTTP e motivo informados pelo Google, para o diagnóstico (nunca contêm a chave). */
+    public httpStatus = 0,
+    public reason = '',
   ) {
     super(MESSAGES[code]);
+  }
+
+  /** Mensagem para a pessoa, com o código do Google quando houver, para ela poder repassar. */
+  explain(): string {
+    const tech = [this.httpStatus ? `HTTP ${this.httpStatus}` : '', this.reason, this.detail].filter(Boolean).join(', ');
+    return tech ? `${this.message} Detalhe técnico: ${tech}.` : this.message;
+  }
+}
+
+/** Lê o corpo de erro do Google ({error:{code,status,message,details:[{reason}]}}, às vezes dentro de uma lista). */
+export function parseGoogleError(bodyText: string): { status: string; reason: string; message: string } {
+  try {
+    let b = JSON.parse(bodyText) as unknown;
+    if (Array.isArray(b)) b = b[0];
+    const err = ((b as Json)?.error ?? {}) as Json;
+    const details = Array.isArray(err.details) ? (err.details as Json[]) : [];
+    const reason = details.map((d) => d.reason).find((r) => typeof r === 'string') as string | undefined;
+    return { status: String(err.status ?? ''), reason: reason ?? '', message: String(err.message ?? '').slice(0, 200) };
+  } catch {
+    return { status: '', reason: '', message: bodyText.slice(0, 200) };
   }
 }
 
@@ -152,23 +180,56 @@ export function extractAudio(body: unknown): AudioPayload {
 }
 
 export function classifyHttpError(status: number, bodyText: string): GeminiError {
-  if (status === 400 && /API_KEY_INVALID|API key not valid/i.test(bodyText)) return new GeminiError('invalid-key');
-  if (status === 401) return new GeminiError('invalid-key');
-  if (status === 403) return new GeminiError('permission');
-  if (status === 429) return new GeminiError('quota');
-  if (status >= 500) return new GeminiError('unavailable');
-  return new GeminiError('bad-request', bodyText.slice(0, 300));
+  const g = parseGoogleError(bodyText);
+  const reason = g.reason || g.status;
+  const make = (code: GeminiErrorCode, detail = '') => new GeminiError(code, detail, status, reason);
+  if (g.reason === 'ACCESS_TOKEN_TYPE_UNSUPPORTED') return make('key-type');
+  if (status === 400 && (g.reason === 'API_KEY_INVALID' || /API_KEY_INVALID|API key not valid/i.test(bodyText))) return make('invalid-key');
+  if (status === 401) return make('invalid-key');
+  if (status === 403) return make('permission', g.message);
+  if (status === 404) return make('model-not-found', g.message);
+  if (status === 429) return make('quota');
+  if (status >= 500) return make('unavailable', g.message);
+  return make('bad-request', g.message || bodyText.slice(0, 300));
 }
+
+/** Erros do servidor que costumam passar sozinhos (modelo sobrecarregado). */
+const RETRYABLE = new Set([500, 502, 503, 504]);
 
 export interface CallOptions {
   apiKey: string;
   signal?: AbortSignal;
   timeoutMs: number;
   fetchImpl?: typeof fetch;
+  /** Esperas entre novas tentativas após erro 5xx (padrão: 2 s e 5 s). */
+  retryDelaysMs?: number[];
 }
 
-/** Chamada HTTP com timeout, cancelamento e erro legível. A chave vai em cabeçalho, nunca na URL. */
+const wait = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
+  });
+
+/**
+ * Chamada HTTP com timeout, cancelamento e erro legível. A chave vai em cabeçalho, nunca na URL.
+ * Erros 5xx (servidor sobrecarregado) são tentados de novo algumas vezes antes de desistir.
+ */
 export async function postJson(url: string, body: Json, opts: CallOptions): Promise<unknown> {
+  const delays = opts.retryDelaysMs ?? [2000, 5000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await postJsonOnce(url, body, opts);
+    } catch (e) {
+      const retry = e instanceof GeminiError && e.code === 'unavailable' && RETRYABLE.has(e.httpStatus) && attempt < delays.length;
+      if (!retry || opts.signal?.aborted) throw e;
+      await wait(delays[attempt], opts.signal);
+      if (opts.signal?.aborted) throw new GeminiError('cancelled');
+    }
+  }
+}
+
+async function postJsonOnce(url: string, body: Json, opts: CallOptions): Promise<unknown> {
   const f = opts.fetchImpl ?? fetch;
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), opts.timeoutMs);
@@ -196,6 +257,35 @@ export async function postJson(url: string, body: Json, opts: CallOptions): Prom
   } finally {
     clearTimeout(timer);
     opts.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+/**
+ * Testa a chave e o modelo sem enviar conteúdo: só lê a ficha do modelo (GET models/{modelo}).
+ * Devolve o nome de exibição do modelo; lança GeminiError com o motivo do Google se falhar.
+ */
+export async function checkKey(model: string, opts: Pick<CallOptions, 'apiKey' | 'fetchImpl' | 'signal'> & { timeoutMs?: number }): Promise<string> {
+  const f = opts.fetchImpl ?? fetch;
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), opts.timeoutMs ?? 20_000);
+  try {
+    const res = await f(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(model)}`, {
+      headers: { 'x-goog-api-key': opts.apiKey },
+      signal: timeout.signal,
+    });
+    const text = await res.text();
+    if (!res.ok) throw classifyHttpError(res.status, text);
+    try {
+      return String((JSON.parse(text) as Json).displayName ?? model);
+    } catch {
+      return model;
+    }
+  } catch (e) {
+    if (e instanceof GeminiError) throw e;
+    if (timeout.signal.aborted) throw new GeminiError('timeout');
+    throw new GeminiError('network');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -244,7 +334,7 @@ export async function synthesize(
   try {
     return extractAudio(await postJson(interactionsUrl(), buildTtsInteractionsRequest(model, text, voice, style), opts));
   } catch (e) {
-    if (e instanceof GeminiError && (e.code === 'bad-request' || e.code === 'empty')) {
+    if (e instanceof GeminiError && (e.code === 'bad-request' || e.code === 'empty' || e.code === 'model-not-found')) {
       return extractAudio(await postJson(generateContentUrl(model), buildTtsGenerateContentRequest(text, voice, style), opts));
     }
     throw e;
