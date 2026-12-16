@@ -23,6 +23,15 @@ export interface SchedulerDeps {
 export const SEEK_THRESHOLD_MS = 1500;
 /** Depois do fim da janela da descrição, ela está vencida. */
 export const LATE_GRACE_MS = 2500;
+/** Na sincronização manual, descrições que começaram até este tanto antes do ponto atual ainda contam como próximas. */
+export const RESYNC_TOLERANCE_MS = 300;
+
+export interface ResyncResult {
+  /** Próxima descrição que será falada (ou null se não há mais depois deste ponto). */
+  next: Segment | null;
+  /** Quantas descrições anteriores ao ponto ficaram marcadas como vencidas. */
+  skipped: number;
+}
 
 export class DescriptionScheduler {
   private descriptions: Segment[] = [];
@@ -108,6 +117,33 @@ export class DescriptionScheduler {
     }
     if (pick) void this.say(pick, false);
     return pick;
+  }
+
+  /**
+   * Sincronizar audiodescrição com o vídeo (VID-025): usa o tempo real do player como nova referência,
+   * cancela a fala em andamento e a fila antiga (nova geração), marca como vencidas as descrições
+   * anteriores ao ponto e prepara as próximas. Não liga a reprodução automática se ela estiver desligada.
+   */
+  resync(state: PlayerState, toleranceMs = RESYNC_TOLERANCE_MS): ResyncResult {
+    this.last = { state, at: this.deps.now() };
+    this.invalidate();
+    let skipped = 0;
+    let next: Segment | null = null;
+    for (const d of this.descriptions) {
+      if (d.startMs < state.currentMs - toleranceMs) {
+        this.spoken.add(d.id);
+        skipped++;
+      } else {
+        this.spoken.delete(d.id);
+        next ??= d;
+      }
+    }
+    return { next, skipped };
+  }
+
+  /** Cancela só a fala atual e a fila (nova geração), sem desligar a audiodescrição automática. */
+  cancelSpeech(): void {
+    this.invalidate();
   }
 
   speakSegment(segment: Segment): void {

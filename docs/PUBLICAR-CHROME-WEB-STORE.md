@@ -198,6 +198,8 @@ O ID e o link continuam os mesmos.
 >
 > Feito para leitor de tela: toda a interface funciona pelo teclado, o foco nunca muda sozinho e os avisos de progresso são moderados. [Só escreva "testada com NVDA" depois que o roteiro de `docs/ACCESSIBILITY.md` for executado.]
 >
+> Para estudar: o botão ou o atalho Alt+Shift+S sincroniza a audiodescrição com o ponto do vídeo, e "Pausar e perguntar" pausa a aula para tirar dúvidas sobre aquele trecho, com explicações, exemplos e resumos. O vídeo só volta quando você pede.
+>
 > Vozes: use as vozes do sistema, a voz do Gemini ou as vozes locais Phonon em português (Isadora, Rafaela, Kauã e Lira, uma voz original criada para o Videle), que rodam no seu computador sem enviar nada para a internet.
 >
 > Privacidade: o Videle não tem servidor nem coleta dados. A análise usa a API Google Gemini com a sua própria chave, e nada é enviado sem a sua autorização explícita a cada vez. Por padrão, a chave vale só até fechar o Chrome; lembrá-la é opcional. As sessões são temporárias, a menos que você escolha salvar.

@@ -22,7 +22,10 @@ Alvo: WCAG 2.2 AA para a interface. Não declaramos conformidade sem teste manua
 7. Phonon: escolher a voz em Configurações › Voz, Testar voz (carrega sob demanda, status anunciado), Descarregar da memória; opção avançada de escolher arquivos pelo diálogo do sistema.
 8. Exportar HTML e ler o arquivo.
 9. Privacidade: Salvar esta sessão; ouvir a confirmação; achar a sessão na lista "Sessões salvas", abrir e apagar (o foco vai para o título da lista); Encerrar e apagar a sessão atual; Redefinir preferências; Apagar tudo.
-10. Quando existirem (propostos): botão e atalho de sincronizar, pausar e perguntar, feedback por trecho.
+10. Sincronizar: com a AD ligada, saltar o vídeo pelo player e usar o botão e depois `Alt+Shift+S` com o foco na página; ouvir o anúncio (ponto, próxima descrição) sem o foco sair do lugar; nenhuma descrição antiga é falada depois.
+11. Pausar e perguntar: o vídeo pausa, o foco vai para a pergunta, o trecho enviado é lido; usar uma ação rápida; ouvir a resposta; mudar o ponto pelo player e ouvir "trecho atualizado"; "Cancelar pergunta"; "Retomar vídeo". Confirmar que o vídeo nunca volta sozinho.
+12. Verificar se `Alt+Shift+S` conflita com JAWS ou com atalhos do site de vídeo usado.
+13. Quando existir (proposto): feedback por trecho.
 Registrar cada defeito com passo, esperado e obtido. Defeito impeditivo bloqueia o release (VID-024).
 
 Também: JAWS, zoom 200%/400%, alto contraste, painel estreito.

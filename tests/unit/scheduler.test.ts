@@ -144,3 +144,60 @@ describe('fila de audiodescrição', () => {
     expect(t.speaks[1].signal.aborted).toBe(false);
   });
 });
+
+describe('sincronizar audiodescrição (VID-025)', () => {
+  it('cancela a fala obsoleta, marca as anteriores como vencidas e prepara a próxima', async () => {
+    const t = setup();
+    t.s.setDescriptions([desc('a', 5000), desc('b', 10_000), desc('c', 20_000)]);
+    t.tick(0);
+    t.s.start('pause');
+    t.tick(5100);
+    expect(t.speaks).toHaveLength(1);
+    const old = t.speaks[0].signal;
+    const gen = t.s.generationId;
+    const r = t.s.resync(st(12_000, true));
+    expect(old.aborted).toBe(true);
+    expect(t.s.generationId).toBeGreaterThan(gen);
+    expect(r.next?.id).toBe('c');
+    expect(r.skipped).toBe(2);
+    expect(t.s.active).toBe(true);
+    // ao seguir dali, b (vencida) não é falada; c sim
+    t.setClock(100_000);
+    t.setVideo(12_000);
+    t.tick(15_000);
+    expect(t.speaks).toHaveLength(1);
+    t.tick(20_100);
+    expect(t.speaks.at(-1)?.text).toBe('dc');
+  });
+
+  it('voltar no vídeo e sincronizar libera descrições que estavam marcadas como faladas', () => {
+    const t = setup();
+    t.s.setDescriptions([desc('a', 5000), desc('b', 10_000)]);
+    t.tick(0);
+    t.s.start('pause');
+    t.tick(11_000);
+    const r = t.s.resync(st(4000, false));
+    expect(r.next?.id).toBe('a');
+    expect(r.skipped).toBe(0);
+  });
+
+  it('não liga a audiodescrição automática quando ela está desligada', () => {
+    const t = setup();
+    t.s.setDescriptions([desc('a', 5000)]);
+    t.s.resync(st(0));
+    expect(t.s.active).toBe(false);
+    t.tick(5100);
+    expect(t.deps.speak).not.toHaveBeenCalled();
+  });
+
+  it('cancelSpeech para a fala mas mantém a audiodescrição ativa', () => {
+    const t = setup();
+    t.s.setDescriptions([desc('a', 5000)]);
+    t.tick(0);
+    t.s.start('pause');
+    t.tick(5100);
+    t.s.cancelSpeech();
+    expect(t.speaks[0].signal.aborted).toBe(true);
+    expect(t.s.active).toBe(true);
+  });
+});

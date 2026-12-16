@@ -35,3 +35,29 @@ export function extractTimestampRefs(text: string, durationMs: number): number[]
   }
   return [...out].sort((a, b) => a - b);
 }
+
+/** Janela padrão do "pausar e perguntar": 60 s antes e depois do ponto. */
+export const DEFAULT_FOCUS_WINDOW_MS = 60_000;
+
+/**
+ * Contexto delimitado para "pausar e perguntar" (VID-028): só o trecho em torno do ponto atual,
+ * com o capítulo em que ele está e a cobertura. Envia menos dados que a sessão inteira.
+ */
+export function buildFocusedContext(s: VideoSession, centerMs: number, windowMs = DEFAULT_FOCUS_WINDOW_MS): string {
+  const from = Math.max(0, centerMs - windowMs);
+  const to = s.durationMs > 0 ? Math.min(s.durationMs, centerMs + windowMs) : centerMs + windowMs;
+  const chapter = [...s.chapters].reverse().find((c) => c.startMs <= centerMs);
+  const covered = s.coverage ? s.coverage.analyzedFromMs <= centerMs && centerMs <= s.coverage.analyzedToMs : true;
+  const items = descriptive(s).filter((x) => x.endMs >= from && x.startMs <= to);
+  const lines = [
+    `Título: ${s.title}`,
+    `Trecho em foco: ${formatMs(from)} a ${formatMs(to)}. Tempo atual do vídeo: ${formatMs(centerMs)}.`,
+    covered ? '' : 'Atenção: o tempo atual está fora do trecho analisado; não há dados sobre ele.',
+    chapter ? `Capítulo atual: [${formatMs(chapter.startMs)}] ${chapter.title}${chapter.summary ? ` — ${chapter.summary}` : ''}` : '',
+    'Linha do tempo do trecho:',
+    ...(items.length
+      ? items.map((x) => `[${formatMs(x.startMs)}] ${LABEL[x.type]}${x.speaker ? ` (${x.speaker})` : ''}: ${x.text}${x.uncertain ? ' (incerto)' : ''}`)
+      : ['(nenhum dado neste trecho)']),
+  ].filter(Boolean);
+  return lines.join('\n');
+}

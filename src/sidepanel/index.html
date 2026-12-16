@@ -60,6 +60,12 @@
         <button type="button" id="ad-now">Descrever agora</button>
         <button type="button" id="ad-repeat">Repetir última</button>
       </div>
+      <div class="row">
+        <button type="button" id="ad-sync" aria-keyshortcuts="Alt+Shift+S" aria-describedby="ad-sync-hint">Sincronizar audiodescrição com o vídeo</button>
+        <button type="button" id="pause-ask">Pausar e perguntar sobre este trecho</button>
+        <button type="button" id="resume-video" hidden>Retomar vídeo</button>
+      </div>
+      <p id="ad-sync-hint" class="muted">Atalho: <span id="sync-shortcut">Alt+Shift+S</span>, funciona também com o foco na página do vídeo. Para trocar, abra chrome://extensions/shortcuts.</p>
       <p id="now-speaking" class="muted"></p>
     </section>
 
@@ -106,14 +112,34 @@
 
       <div role="tabpanel" id="panel-chat" aria-labelledby="tab-chat" tabindex="0" hidden>
         <ol id="chat-log" class="chat" aria-label="Conversa"></ol>
+        <p id="chat-focus" class="muted">A pergunta usa a sessão inteira. Para perguntar sobre um momento, use "Pausar e perguntar sobre este trecho".</p>
+        <div class="row" id="chat-focus-row" hidden>
+          <label for="chat-window">Trecho enviado</label>
+          <select id="chat-window">
+            <option value="30000">30 segundos antes e depois</option>
+            <option value="60000" selected>1 minuto antes e depois</option>
+            <option value="120000">2 minutos antes e depois</option>
+            <option value="0">Sessão inteira</option>
+          </select>
+          <button type="button" id="chat-focus-clear">Perguntar sobre a sessão inteira</button>
+        </div>
         <form id="chat-form">
           <label for="chat-input">Pergunta sobre o vídeo</label>
           <textarea id="chat-input" rows="3"></textarea>
           <div class="row">
             <button type="submit" id="chat-send">Perguntar</button>
+            <button type="button" id="chat-cancel" hidden>Cancelar pergunta</button>
             <button type="button" id="chat-clear">Limpar conversa</button>
           </div>
         </form>
+        <h3 id="h-quick">Ações rápidas</h3>
+        <div class="row wrap" role="group" aria-labelledby="h-quick">
+          <button type="button" data-quick="Explique melhor este trecho, com linguagem clara.">Explique melhor</button>
+          <button type="button" data-quick="Explique a sua última resposta de outra forma, sem mudar o sentido.">Explique de outra forma</button>
+          <button type="button" data-quick="Dê um exemplo didático que ajude a entender este trecho.">Dê um exemplo</button>
+          <button type="button" data-quick="Resuma este trecho em poucas frases.">Resuma este trecho</button>
+          <button type="button" data-quick-term>Defina um termo</button>
+        </div>
       </div>
 
       <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden>

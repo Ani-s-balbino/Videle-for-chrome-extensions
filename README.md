@@ -36,7 +36,10 @@ npm test           # testes unitários
    Antes de qualquer envio aparece um diálogo dizendo o que vai, para quem e para quê.
 4. Leia a transcrição, a audiodescrição, a transcrição descritiva e o índice; os tempos são botões que levam o vídeo ao ponto.
 5. **Iniciar audiodescrição**: no modo padrão o vídeo pausa em cada descrição, a voz fala e o vídeo continua.
-   `Esc` ou **Parar voz** interrompe tudo na hora.
+   `Esc` ou **Parar voz** interrompe tudo na hora. Se a fala ficar fora de lugar (depois de um salto, pausa longa ou
+   falha de rede), use **Sincronizar audiodescrição com o vídeo** ou `Alt+Shift+S`, que funciona até com o foco na página.
+   **Pausar e perguntar sobre este trecho** pausa o vídeo e abre o chat só com aquele trecho; há ações rápidas
+   (explique melhor, de outra forma, exemplo, resumo, definir termo). O vídeo só volta com **Retomar vídeo**.
 6. A sessão é **temporária**: some ao encerrá-la ou fechar o navegador. Para guardar, use **Salvar esta sessão** em
    Configurações › Privacidade e dados; lá também ficam as sessões salvas (abrir ou apagar) e **Redefinir preferências**.
 
@@ -85,7 +88,7 @@ Nada é enviado à internet no Phonon.
 - Vídeos com DRM, paywall ou proteção não são suportados; o Videle não contorna controles de acesso.
 - Transcrição, audiodescrição e chat dependem de internet e do Gemini; a IA pode errar e os trechos incertos são marcados.
   Sem internet, as vozes locais (Chrome TTS, Phonon) leem o que já foi gerado.
-- Sincronização manual, "pausar e perguntar" e feedback por trecho são **propostos**, ainda não existem.
+- Feedback e correção por trecho são **propostos**, ainda não existem.
 
 ## Suporte e segurança
 

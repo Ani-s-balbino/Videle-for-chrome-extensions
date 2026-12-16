@@ -75,3 +75,10 @@ Contexto: auditoria v1.2 (AUD-001 a AUD-004). Requisitos VID-001 a VID-042 e est
 `docs/ESPECIFICACAO.md` §12; pendências e prioridades em `docs/PLANO.md`. Os `.docx` de concepção e a auditoria são
 histórico, fora do git. Recursos P1/P2 da auditoria (sincronizar, pausar e perguntar, feedback) estão registrados como
 **propostos**; nenhum texto público pode tratá-los como existentes.
+
+## D-014 · Sincronizar AD e pausar e perguntar entram na primeira versão (16/12/2026, escolha de Ani)
+Atalho de sincronizar como comando da extensão (`chrome.commands`, padrão `Alt+Shift+S`): funciona com o foco na página
+ou no painel e a pessoa troca a tecla em chrome://extensions/shortcuts. Chrome, NVDA e Windows não usam essa
+combinação por padrão; JAWS e atalhos de sites de vídeo ainda precisam de verificação. O botão continua sendo a forma
+principal. Pausar e perguntar envia só um trecho (padrão 1 min antes e depois), reduzindo dados enviados; a pessoa
+pode escolher a sessão inteira. Nenhuma retomada automática do vídeo após resposta.

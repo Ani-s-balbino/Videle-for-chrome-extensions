@@ -50,10 +50,10 @@ videle/
 
 | ID | Recurso | Estado |
 |---|---|---|
-| AUD-010 / VID-025, 026 | Botão "Sincronizar audiodescrição com o vídeo" e atalho no painel | Proposto |
+| AUD-010 / VID-025, 026 | Botão "Sincronizar audiodescrição com o vídeo" e atalho | Feito (D-014); falta NVDA |
 | AUD-011 / VID-027 | Recuperar falha de Gemini TTS: tentar de novo, voz local, ler texto | Parcial |
-| AUD-012 / VID-028, 029 | Pausar e perguntar sobre o trecho; retomar só por comando | Parcial |
-| AUD-013 / VID-030 | Ações rápidas: explique melhor, de outra forma, exemplo, resumo, definir termo | Proposto |
+| AUD-012 / VID-028, 029 | Pausar e perguntar sobre o trecho; retomar só por comando | Feito (D-014); falta Gemini real e NVDA |
+| AUD-013 / VID-030 | Ações rápidas: explique melhor, de outra forma, exemplo, resumo, definir termo | Feito; falta Gemini real |
 | AUD-014 / VID-031, 032 | Feedback local por trecho e correção preservando o original | Proposto |
 | AUD-016 | Retry de análise/upload após falha de rede | Parcial (upload apagado ao final; sem retomada) |
 | AUD-017 / VID-035 | Cobertura e incerteza compreensíveis | Parcial |
@@ -71,5 +71,4 @@ captura de aba (fora do escopo atual, D-003).
 2. Quais plataformas entram como "suportadas" no lançamento (depende dos testes).
 3. Modo de roteiro completo de AD: análise integral, progressiva ou sob demanda.
 4. Fallback entre Gemini TTS, Phonon e Chrome TTS: automático ou só oferecido.
-5. Sincronizar e pausar/perguntar entram na primeira versão ou numa atualização logo depois?
-6. Correções locais valem só na sessão atual ou também nas salvas?
+5. Correções locais valem só na sessão atual ou também nas salvas?
