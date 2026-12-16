@@ -1,0 +1,24 @@
+{
+  "name": "videle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Extensão Chrome de transcrição e audiodescrição de vídeos",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && node scripts/postbuild.mjs",
+    "dev": "vite build --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "phonon-tts": "^0.9.0"
+  }
+}
