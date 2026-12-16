@@ -39,6 +39,11 @@ Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` c
 - Phonon real no Chrome (16/12/2026, `dist/` carregado como extensão): 4 vozes listadas; carregamento ~0,5 s, primeira fala
   ~1 s após o clique, 24 kHz; Parar interrompe sem novos trechos; trocar de motor descarrega; nenhuma requisição externa,
   nenhum erro de CSP/worker/WASM. Amostras WAV das 4 vozes geradas para escuta.
+- Conexão 0.3.1 (16/12/2026, página com o player num iframe de outro domínio, painel sem o endereço da aba como no caso
+  da Stack): sem permissão do domínio do player o painel mostrou "Permitir acesso ao player (127.0.0.1)"; com a
+  permissão o vídeo do iframe foi encontrado (título, duração, legendas, tempo); o pedido vindo do menu de contexto
+  conectou sozinho; nenhum erro. Não testado: o diálogo real de permissão do Chrome (o Playwright não o mostra), a
+  plataforma Stack de verdade e o NVDA.
 
 ## Pendentes
 | Grupo | Cenários mínimos | Precisa de |
