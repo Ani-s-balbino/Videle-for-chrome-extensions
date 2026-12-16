@@ -4,7 +4,7 @@ Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreen
 transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice clicável e chat
 com referências de tempo. Prioridade: pessoas cegas e com baixa visão.
 
-> Estado: **versão 0.3.0, em preparação para lançamento, ainda não publicada.** Os fluxos passam nos testes
+> Estado: **versão 0.3.1, em preparação para lançamento, ainda não publicada.** Os fluxos passam nos testes
 > automatizados e num Chrome real com respostas simuladas do Gemini; o Phonon em português fala num Chrome real.
 > **Ainda não validado:** análise, chat e voz com chave Gemini real; uso completo com NVDA; qualidade da transcrição e
 > da audiodescrição com pessoas cegas e com baixa visão. Pendências em `docs/PLANO.md`; evidências em `docs/TEST-PLAN.md`.
@@ -27,7 +27,7 @@ npm test           # testes unitários
 
 ## Usar
 
-1. Abra um vídeo (YouTube público ou página com `<video>` HTML5) e clique em **Conectar ao vídeo desta aba**.
+1. Abra um vídeo (YouTube público ou página com `<video>` HTML5) e clique em **Conectar ao vídeo desta aba**, ou, com o foco na página, abra o menu de contexto (tecla Aplicação ou Shift+F10) e escolha **Conectar o Videle ao vídeo desta página**. Se o player estiver num quadro de outro site, use **Permitir acesso ao player**.
    O Chrome pede permissão só para aquele site.
 2. Em **Configurações**, cole sua chave do Gemini ([Google AI Studio](https://aistudio.google.com/api-keys)) e use
    **Usar esta chave**. Por padrão ela vale só até fechar o Chrome e não é gravada no disco. Marque **Lembrar a chave

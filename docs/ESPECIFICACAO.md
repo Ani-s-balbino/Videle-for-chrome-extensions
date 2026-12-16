@@ -31,9 +31,9 @@ usamos documento offscreen (ele é encerrado após 30 s sem áudio, o que descar
 | `storage` | Preferências, sessão temporária, sessões salvas por escolha da pessoa e chave Gemini (memória por padrão; disco só se "lembrar"). |
 | `scripting` | Injetar `video-bridge` na aba quando o usuário inicia. |
 | `tts` | Voz do sistema via `chrome.tts` (no Windows, as vozes instaladas que o Chrome expõe; o Videle não fala com SAPI 5 diretamente). |
-| `activeTab` | Acesso temporário à aba ao clicar no ícone, usar o atalho ou o item do menu de contexto. |
-| `contextMenus` | Item "Abrir o Videle" no menu de contexto da página (tecla Aplicação, Shift+F10, botão direito), pedido de Ani para acesso por teclado e leitor de tela. Não lê o conteúdo da página. |
-| `optional_host_permissions: <all_urls>` | Pedido **por domínio**, no clique em "Conectar ao vídeo"; nada é concedido na instalação. |
+| `activeTab` | Acesso temporário à aba ao clicar no ícone, usar o atalho ou um item do menu de contexto. O service worker guarda o endereço da aba em `chrome.storage.session` (memória) para o painel, que sem a permissão `tabs` não o enxerga (D-015). |
+| `contextMenus` | Itens "Conectar o Videle ao vídeo desta página" e "Abrir o Videle" no menu de contexto da página (tecla Aplicação, Shift+F10, botão direito), pedido de Ani para acesso por teclado e leitor de tela. Não lê o conteúdo da página. |
+| `optional_host_permissions: <all_urls>` | Pedido **por domínio**, no clique em "Conectar ao vídeo" (site da aba) e em "Permitir acesso ao player" (domínio do iframe do player); nada é concedido na instalação. O vídeo é procurado em todos os quadros (`allFrames`) e o `video-bridge` é injetado só no quadro escolhido. |
 | `host_permissions: https://generativelanguage.googleapis.com/*` | Chamadas ao Gemini (somente após consentimento). |
 
 CSP de páginas da extensão: `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` (WASM do Phonon).

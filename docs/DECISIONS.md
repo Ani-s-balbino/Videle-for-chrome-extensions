@@ -76,6 +76,14 @@ Contexto: auditoria v1.2 (AUD-001 a AUD-004). Requisitos VID-001 a VID-042 e est
 histórico, fora do git. Recursos P1/P2 da auditoria (sincronizar, pausar e perguntar, feedback) estão registrados como
 **propostos**; nenhum texto público pode tratá-los como existentes.
 
+## D-015 · Conexão com vídeos de plataformas e players em iframe (16/12/2026, falha relatada por Ani na Stack)
+Com `openPanelOnActionClick` o painel não recebia o endereço da aba e a conexão parava antes de pedir a permissão.
+Agora o ícone, o atalho e o menu de contexto passam pelo service worker (`action.onClicked`, `contextMenus.onClicked`),
+que abre o painel e guarda `{tabId: url, frameUrl}` em `chrome.storage.session` (memória, apagada ao fechar o Chrome
+ou a aba). O painel pede a permissão do site como primeira ação do clique, procura `<video>` em todos os quadros e,
+quando o player está em iframe de outro domínio, oferece "Permitir acesso ao player" para esse domínio. Não usamos a
+permissão `tabs` (veria o endereço de todas as abas). Vídeos com DRM ou em canvas continuam fora de alcance.
+
 ## D-014 · Sincronizar AD e pausar e perguntar entram na primeira versão (16/12/2026, escolha de Ani)
 Atalho de sincronizar como comando da extensão (`chrome.commands`, padrão `Alt+Shift+S`): funciona com o foco na página
 ou no painel e a pessoa troca a tecla em chrome://extensions/shortcuts. Chrome, NVDA e Windows não usam essa

@@ -138,30 +138,155 @@ function send(msg: Parameters<chrome.runtime.Port['postMessage']>[0]) {
   }
 }
 
-async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  return tab;
+/** Id do YouTube da página conectada, ou de um YouTube embutido nela. */
+function currentYoutubeId(): string | null {
+  return youtubeVideoId(pageUrl) ?? embeddedYoutubeId;
 }
 
-async function connect() {
-  const tab = await activeTab();
-  if (!tab?.id) return announcer.say('Não encontrei a aba ativa.');
-  if (!tab.url || !/^https?:/.test(tab.url)) {
-    return announcer.say('Não consigo acessar esta aba. Abra uma página da web com vídeo, clique no ícone do Videle nela e tente de novo.');
+// ---------- Conexão com a aba (aba ativa, permissão do site, quadros) ----------
+/** Endereços das abas onde a pessoa chamou o Videle (ícone, atalho, menu), guardados pelo service worker. */
+let knownTabs: Record<string, { url: string; frameUrl?: string }> = {};
+/** Aba ativa desta janela, mantida em memória para o clique em Conectar não precisar de await antes do pedido de permissão. */
+let activeTabId: number | undefined;
+let activeTabUrl: string | undefined;
+/** Origens de quadros (iframes) que precisam de permissão para achar o player. */
+let pendingFrameOrigins: string[] = [];
+/** Vídeo do YouTube embutido na página (iframe), usado como fonte "YouTube". */
+let embeddedYoutubeId: string | null = null;
+
+async function refreshActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  activeTabId = tab?.id;
+  activeTabUrl = tab?.url;
+}
+
+function tabUrl(tabId: number | undefined): string | undefined {
+  if (tabId === undefined) return undefined;
+  return (tabId === activeTabId ? activeTabUrl : undefined) ?? knownTabs[String(tabId)]?.url;
+}
+
+const originPattern = (url: string) => `${new URL(url).origin}/*`;
+
+const NO_ACCESS_HELP =
+  'Ainda não tenho acesso a esta aba. Com o foco na página do vídeo, pressione Alt+Shift+V, ou abra o menu de contexto (tecla Aplicação ou Shift+F10) e escolha "Conectar o Videle ao vídeo desta página".';
+
+interface FrameProbe {
+  frameId: number;
+  url: string;
+  videos: number;
+  iframes: string[];
+}
+
+/** Lê, em cada quadro acessível, quantos vídeos há e quais quadros de outros sites existem. Não lê conteúdo. */
+async function probeFrames(tabId: number): Promise<FrameProbe[]> {
+  const results = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: () => ({
+      url: location.href,
+      videos: document.querySelectorAll('video').length,
+      iframes: Array.from(document.querySelectorAll('iframe'))
+        .map((f) => f.src)
+        .filter((u) => /^https?:/.test(u)),
+    }),
+  });
+  return results.filter((r) => r.result).map((r) => ({ frameId: r.frameId, ...(r.result as Omit<FrameProbe, 'frameId'>) }));
+}
+
+/**
+ * Conectar: chamado no clique (gesto do usuário). O pedido de permissão é a primeira chamada assíncrona,
+ * para o Chrome reconhecer o gesto. Depois procura o vídeo em todos os quadros acessíveis.
+ */
+async function connect(tabIdArg?: number, fromMenu = false) {
+  const tabId = tabIdArg ?? activeTabId;
+  const url = tabUrl(tabId);
+  if (tabId === undefined) return announcer.say('Não encontrei a aba ativa.');
+  if (url && !/^https?:/.test(url)) return announcer.say('Esta aba não é uma página da web. Abra a página do vídeo e tente de novo.');
+  // Pelo menu de contexto o Chrome já deu acesso temporário (activeTab) e não há gesto no painel para um pedido.
+  if (url && !fromMenu) {
+    const granted = await chrome.permissions.request({ origins: [originPattern(url)] }).catch(() => false);
+    if (!granted) return announcer.say('Permissão negada para este site. Nada foi lido da página.');
   }
-  const origin = `${new URL(tab.url).origin}/*`;
-  const granted = (await chrome.permissions.contains({ origins: [origin] })) || (await chrome.permissions.request({ origins: [origin] }));
-  if (!granted) return announcer.say('Permissão negada para este site. Nada foi lido da página.');
+  let frames: FrameProbe[];
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['video-bridge.js'] });
+    frames = await probeFrames(tabId);
   } catch {
-    return announcer.say('O navegador não permitiu acessar esta página.');
+    return announcer.say(url ? 'O navegador não permitiu acessar esta página.' : NO_ACCESS_HELP);
+  }
+  await attachToFrames(tabId, frames);
+}
+
+async function attachToFrames(tabId: number, frames: FrameProbe[]) {
+  const allIframes = frames.flatMap((f) => f.iframes);
+  embeddedYoutubeId = allIframes.map((u) => youtubeVideoId(u)).find(Boolean) ?? null;
+  const target = frames.filter((f) => f.videos > 0).sort((a, b) => a.frameId - b.frameId)[0];
+  if (!target) {
+    // Quadros de outros sites ainda sem acesso: oferecer o pedido (um clique = um gesto).
+    const reached = new Set(frames.map((f) => new URL(f.url).origin));
+    pendingFrameOrigins = [...new Set(allIframes.map((u) => new URL(u).origin))].filter((o) => !reached.has(o)).map((o) => `${o}/*`);
+    $('grant-frames').hidden = !pendingFrameOrigins.length;
+    if (pendingFrameOrigins.length) {
+      const hosts = pendingFrameOrigins.map((o) => new URL(o.replace('/*', '')).hostname).join(', ');
+      $('grant-frames').textContent = `Permitir acesso ao player (${hosts})`;
+      return announcer.say(`O vídeo parece estar num quadro de outro site: ${hosts}. Use o botão Permitir acesso ao player.`);
+    }
+    updateSourceHelp();
+    if (embeddedYoutubeId) return announcer.say('A página tem um vídeo do YouTube embutido. Escolha a fonte YouTube e use Analisar vídeo.');
+    return announcer.say('Não encontrei nenhum vídeo nesta página. Se o vídeo estiver protegido, o Videle não consegue acessá-lo.');
+  }
+  $('grant-frames').hidden = true;
+  pendingFrameOrigins = [];
+  try {
+    await chrome.scripting.executeScript({ target: { tabId, frameIds: [target.frameId] }, files: ['video-bridge.js'] });
+  } catch {
+    return announcer.say('O navegador não permitiu acessar o player desta página.');
   }
   port?.disconnect();
-  port = chrome.tabs.connect(tab.id, { name: PORT_NAME });
+  port = chrome.tabs.connect(tabId, { name: PORT_NAME, frameId: target.frameId });
   port.onMessage.addListener(onTabMessage);
   port.onDisconnect.addListener(onDisconnected);
-  announcer.say('Conectado. Procurando vídeos na página.');
+  announcer.say(target.frameId === 0 ? 'Conectado. Procurando vídeos na página.' : 'Conectado ao player dentro da página.');
+}
+
+async function grantFrames() {
+  if (!pendingFrameOrigins.length || activeTabId === undefined) return;
+  const ok = await chrome.permissions.request({ origins: pendingFrameOrigins }).catch(() => false);
+  if (!ok) return announcer.say('Permissão negada para o player. Nada foi lido dele.');
+  try {
+    await attachToFrames(activeTabId, await probeFrames(activeTabId));
+  } catch {
+    announcer.say(NO_ACCESS_HELP);
+  }
+}
+
+const KNOWN_TABS = 'tabs.known';
+const PENDING_CONNECT = 'connect.pending';
+
+/** Liga o painel à aba ativa da janela e aos pedidos do menu de contexto "Conectar o Videle". */
+async function initTabTracking() {
+  const win = await chrome.windows.getCurrent();
+  const got = await chrome.storage.session.get([KNOWN_TABS, PENDING_CONNECT]);
+  knownTabs = (got[KNOWN_TABS] ?? {}) as typeof knownTabs;
+  await refreshActiveTab();
+  chrome.tabs.onActivated.addListener((info) => {
+    if (info.windowId === win.id) void refreshActiveTab();
+  });
+  chrome.tabs.onUpdated.addListener((tabId, change) => {
+    if (tabId === activeTabId && change.url) activeTabUrl = change.url;
+  });
+  chrome.storage.session.onChanged.addListener((changes) => {
+    if (changes[KNOWN_TABS]) knownTabs = (changes[KNOWN_TABS].newValue ?? {}) as typeof knownTabs;
+    const p = changes[PENDING_CONNECT]?.newValue as { tabId: number; at: number } | undefined;
+    if (p) void handlePendingConnect(p);
+  });
+  const pending = got[PENDING_CONNECT] as { tabId: number; at: number } | undefined;
+  if (pending) void handlePendingConnect(pending);
+}
+
+async function handlePendingConnect(p: { tabId: number; at: number }) {
+  await chrome.storage.session.remove(PENDING_CONNECT);
+  if (Date.now() - p.at > 15_000) return;
+  await refreshActiveTab();
+  await connect(p.tabId, true);
 }
 
 function onDisconnected() {
@@ -249,7 +374,7 @@ function updateVideoInfo() {
   const v = selectedVideo();
   const dur = player?.durationMs || v?.durationMs || 0;
   $('video-info').textContent = v
-    ? `${v.title}${dur ? `. Duração ${spokenTime(dur)}` : ''}. ${youtubeVideoId(pageUrl) ? 'Vídeo do YouTube.' : 'Vídeo HTML5.'}${v.hasTextTracks ? ' Tem legendas.' : ''}`
+    ? `${v.title}${dur ? `. Duração ${spokenTime(dur)}` : ''}. ${currentYoutubeId() ? 'Vídeo do YouTube.' : 'Vídeo HTML5.'}${v.hasTextTracks ? ' Tem legendas.' : ''}`
     : 'Nenhum vídeo conectado.';
 }
 
@@ -259,7 +384,7 @@ function source(): 'youtube' | 'file' | 'captions' {
 }
 
 function updateSourceHelp() {
-  const yt = youtubeVideoId(pageUrl);
+  const yt = currentYoutubeId();
   const s = source();
   $('file-row').hidden = s !== 'file';
   const help = $('source-help');
@@ -297,7 +422,7 @@ async function analyze() {
   const title =
     s === 'file' ? ($<HTMLInputElement>('file-input').files?.[0]?.name ?? '').replace(/\.[^.]+$/, '') : selectedVideo()?.title || pageTitle;
   if (s === 'youtube') {
-    const id = youtubeVideoId(pageUrl);
+    const id = currentYoutubeId();
     if (!id) return announcer.say('A aba conectada não é um vídeo público do YouTube. Conecte o Videle a um vídeo do YouTube ou escolha outra fonte.');
     input = { kind: 'youtube', url: `https://www.youtube.com/watch?v=${id}` };
     describeData = `O endereço do vídeo do YouTube (${input.url}). O Gemini acessa o vídeo completo: imagem e áudio.`;
@@ -834,6 +959,8 @@ async function init() {
   updateSourceHelp();
 
   $('connect').addEventListener('click', () => void connect());
+  $('grant-frames').addEventListener('click', () => void grantFrames());
+  void initTabTracking();
   $('video-select').addEventListener('change', (e) => {
     scheduler.stop();
     player = null;
