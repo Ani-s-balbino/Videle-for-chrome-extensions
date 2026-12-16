@@ -51,7 +51,7 @@ import {
   setApiKey,
   setApiKeyRemembered,
 } from '../session/storage';
-import { PORT_NAME, parseTabToPanel, youtubeVideoId, type PlayerState, type VideoInfo } from '../shared/messages';
+import { PANEL_PORT, PORT_NAME, parseTabToPanel, youtubeVideoId, type PlayerState, type VideoInfo } from '../shared/messages';
 import { formatMs, spokenTime } from '../shared/time';
 import { newId, type EngineId, type Preferences, type Segment, type VideoSession } from '../shared/types';
 import { ChromeTtsEngine } from '../speech/chrome-tts';
@@ -1100,6 +1100,54 @@ function exportAs(kind: string) {
 
 let selectTab: (id: string) => void = () => undefined;
 
+// ---------- Desativar (D-017) ----------
+/**
+ * Mantém uma porta com o service worker para ele saber que esta janela tem o painel aberto: assim Alt+Shift+V,
+ * o ícone e o item "Desativar o Videle" do menu fecham o painel. O ping a cada 25 s evita que o Chrome encerre o
+ * service worker enquanto o painel está aberto; se ele reiniciar mesmo assim, o painel se reconecta.
+ */
+async function linkToWorker() {
+  const win = await chrome.windows.getCurrent();
+  if (win.id === undefined) return;
+  const windowId = win.id;
+  let ping: number | undefined;
+  const open = () => {
+    const p = chrome.runtime.connect({ name: PANEL_PORT });
+    p.postMessage({ windowId });
+    ping = window.setInterval(() => {
+      try {
+        p.postMessage({ ping: true });
+      } catch {
+        /* reconexão abaixo */
+      }
+    }, 25_000);
+    p.onMessage.addListener((msg: unknown) => {
+      if ((msg as { videle?: string })?.videle === 'close') deactivate();
+    });
+    p.onDisconnect.addListener(() => {
+      clearInterval(ping);
+      window.setTimeout(open, 200);
+    });
+  };
+  open();
+}
+
+/** Para tudo o que o Videle faz na página e fecha o painel. A sessão atual continua guardada até fechar o Chrome. */
+function deactivate() {
+  scheduler.stop();
+  chrome.tts.stop();
+  analysisController?.abort();
+  chatController?.abort();
+  if (recording) {
+    recording.cancel();
+    recording = null;
+    capture = null;
+  }
+  port?.disconnect();
+  port = null;
+  window.close();
+}
+
 // ---------- Inicialização ----------
 async function init() {
   prefs = await loadPrefs();
@@ -1123,6 +1171,8 @@ async function init() {
   $<HTMLInputElement>('src-youtube').checked = true;
   updateSourceHelp();
 
+  void linkToWorker();
+  $('deactivate').addEventListener('click', deactivate);
   $('connect').addEventListener('click', () => void connect());
   $('grant-frames').addEventListener('click', () => void grantFrames());
   void initTabTracking();
@@ -1164,6 +1214,10 @@ async function init() {
     $('sync-shortcut').textContent = c?.shortcut || 'nenhum definido';
     if (c?.shortcut) $('ad-sync').setAttribute('aria-keyshortcuts', c.shortcut.replace(/\s/g, ''));
     else $('ad-sync').removeAttribute('aria-keyshortcuts');
+    const t = cmds.find((x) => x.name === '_execute_action');
+    $('toggle-shortcut').textContent = t?.shortcut || 'nenhum definido';
+    if (t?.shortcut) $('deactivate').setAttribute('aria-keyshortcuts', t.shortcut.replace(/\s/g, ''));
+    else $('deactivate').removeAttribute('aria-keyshortcuts');
   });
   $('stop-voice').addEventListener('click', stopVoice);
   document.addEventListener('keydown', (e) => {

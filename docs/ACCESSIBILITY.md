@@ -13,7 +13,7 @@ Alvo: WCAG 2.2 AA para a interface. Não declaramos conformidade sem teste manua
 - Texto corrido sem timestamps; versões com tempos e fiel sob demanda; transcrição descritiva para leitura linear/Braille.
 
 ## Roteiro manual (NVDA + Chrome + Windows 11) — pendente
-1. Abrir o painel por `Alt+Shift+V` e também pela tecla Aplicação / `Shift+F10` › "Abrir o Videle"; ouvir o título e o status; usar `F6` se o foco ficar na página.
+1. Abrir o painel por `Alt+Shift+V` e também pela tecla Aplicação / `Shift+F10` › "Abrir o Videle"; ouvir o título e o status; usar `F6` se o foco ficar na página. Desativar com `Alt+Shift+V` de novo (com o foco na página e no painel), pela tecla Aplicação › "Desativar o Videle" e pelo botão "Desativar o Videle"; conferir que a voz e a audiodescrição param e que, ao reabrir, a sessão continua lá.
 2. Conectar ao vídeo só com teclado (botão do painel, ou menu de contexto "Conectar o Videle ao vídeo desta página"); ouvir o anúncio do vídeo encontrado; em player de iframe, achar e acionar "Permitir acesso ao player".
    Fonte "Vídeo que está tocando nesta página": ouvir a ajuda (arquivo direto ou captura); em "Capturar enquanto toca", conferir que o som do vídeo continua audível com o NVDA falando, que "Parar captura e analisar" e "Descartar captura" são alcançáveis e que o consentimento é lido.
 3. Informar a chave; ouvir "só até fechar o Chrome"; marcar "Lembrar a chave" e confirmar que o aviso de risco é lido (descrição da caixa); remover a chave.

@@ -130,8 +130,8 @@ Fluxo com arquivos do usuário (opção avançada):
 HTML semântico, landmarks, `h1`/`h2`, abas no padrão WAI-ARIA (setas, Home/End), `role=status` com anúncios
 moderados (no máximo 1 a cada 2 s para progresso), foco nunca movido por atualizações, `<dialog>` com retorno de foco,
 botões com estado (`aria-pressed`, `aria-disabled` + texto), `prefers-reduced-motion`, sem cor como único sinal.
-Atalhos (alteráveis em chrome://extensions/shortcuts): `Alt+Shift+V` abre o painel; `Alt+Shift+S` sincroniza a
-audiodescrição com o vídeo, também com o foco na página. Menu de contexto da página "Abrir o Videle". Dentro do painel,
+Atalhos (alteráveis em chrome://extensions/shortcuts): `Alt+Shift+V` abre o painel e, com ele aberto na janela, desativa o Videle (fecha o painel e para voz, audiodescrição, captura e análise; D-017); `Alt+Shift+S` sincroniza a
+audiodescrição com o vídeo, também com o foco na página. Menu de contexto da página "Abrir o Videle" e, com o painel aberto, "Desativar o Videle (fechar o painel e parar tudo)"; botão "Desativar o Videle" no topo do painel. Dentro do painel,
 `Esc` para a voz.
 
 Sincronizar (VID-025): lê o tempo atual do player (último estado + tempo decorrido, se tocando), cancela a fala e a fila

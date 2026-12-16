@@ -2,6 +2,16 @@
 
 Formato: contexto → decisão → alternativas → consequências. Decisões marcadas **(a confirmar)** aguardam Ani.
 
+## D-017 · Alt+Shift+V também desativa o Videle (16/12/2026, pedido de Ani após teste com NVDA)
+Ani: o atalho abria o painel mas não fechava, e não havia como parar a extensão pelo teclado. Decisão: o ícone e o
+atalho (`_execute_action`) alternam por janela; o menu de contexto ganha "Desativar o Videle (fechar o painel e parar
+tudo)", visível só com painel aberto; o painel ganha o botão "Desativar o Videle". Desativar fecha o painel
+(`window.close()`), o que para voz, audiodescrição, captura e análise; a sessão atual continua em
+`chrome.storage.session`; o vídeo não é pausado. O painel mantém uma porta (`videle-panel`) com o service worker para
+ele saber, sem await, se a janela tem painel (o `sidePanel.open` perde o gesto depois de um await); ping a cada 25 s e
+reconexão se o service worker reiniciar. Alternativas: `sidePanel.close`/`onClosed` (só Chrome 141/142, e o mínimo é
+120); desligar a extensão em si (o Chrome não deixa uma extensão se desativar sem desinstalar).
+
 ## D-001 · 16/12/2026 · Phonon roda dentro da extensão, em WebAssembly
 Contexto: a spec v1.3 §8.3 e o plano mestre T2.5/T9.6 presumem um host local via Native Messaging. O projeto
 `phonon-test` usa `phonon-tts@0.9.0`, que é o runtime Phonon compilado para WASM, executado em Web Worker no navegador.
