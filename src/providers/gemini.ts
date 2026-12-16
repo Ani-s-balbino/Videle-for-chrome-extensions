@@ -257,7 +257,7 @@ export async function uploadFile(
   file: Blob,
   displayName: string,
   opts: CallOptions & { onProgress?: (state: string) => void },
-): Promise<{ uri: string; mimeType: string }> {
+): Promise<{ uri: string; mimeType: string; name: string }> {
   const f = opts.fetchImpl ?? fetch;
   const headers = { 'x-goog-api-key': opts.apiKey };
   try {
@@ -299,10 +299,24 @@ export async function uploadFile(
       meta = (await res.json()) as typeof meta;
     }
     if (meta?.state === 'FAILED') throw new GeminiError('bad-request', 'o provedor não conseguiu processar o arquivo');
-    return { uri: meta!.uri!, mimeType: meta!.mimeType ?? (file.type || 'video/mp4') };
+    return { uri: meta!.uri!, mimeType: meta!.mimeType ?? (file.type || 'video/mp4'), name: meta!.name! };
   } catch (e) {
     if (e instanceof GeminiError) throw e;
     if (opts.signal?.aborted) throw new GeminiError('cancelled');
     throw new GeminiError('network');
+  }
+}
+
+/**
+ * Apaga do Google um arquivo enviado pela File API (sem ele, o arquivo expira sozinho em cerca de 48 h).
+ * Devolve false se não conseguiu; quem chama informa a pessoa. Nunca lança.
+ */
+export async function deleteUploadedFile(name: string, opts: Pick<CallOptions, 'apiKey' | 'fetchImpl'>): Promise<boolean> {
+  if (!/^files\/[A-Za-z0-9_-]+$/.test(name)) return false;
+  try {
+    const res = await (opts.fetchImpl ?? fetch)(`${GEMINI_BASE}/v1beta/${name}`, { method: 'DELETE', headers: { 'x-goog-api-key': opts.apiKey } });
+    return res.ok;
+  } catch {
+    return false;
   }
 }

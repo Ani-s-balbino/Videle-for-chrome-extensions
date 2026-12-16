@@ -15,12 +15,14 @@ Alvo: WCAG 2.2 AA para a interface. Não declaramos conformidade sem teste manua
 ## Roteiro manual (NVDA + Chrome + Windows 11) — pendente
 1. Abrir o painel por `Alt+Shift+V` e também pela tecla Aplicação / `Shift+F10` › "Abrir o Videle"; ouvir o título e o status; usar `F6` se o foco ficar na página.
 2. Conectar ao vídeo só com teclado; ouvir o anúncio do vídeo encontrado.
-3. Cadastrar a chave; ouvir confirmação.
+3. Informar a chave; ouvir "só até fechar o Chrome"; marcar "Lembrar a chave" e confirmar que o aviso de risco é lido (descrição da caixa); remover a chave.
 4. Analisar: diálogo lido por completo; recusar com `Esc`; aceitar; anúncio de conclusão sem perder o foco.
 5. Navegar pelas abas com setas; ler a transcrição em modo de leitura; usar um tempo para saltar o vídeo.
 6. Iniciar audiodescrição; confirmar pausa, fala e retomada; `Esc` interrompe na hora.
-7. Configurar Phonon: escolher pasta e arquivo pelo diálogo do sistema; ouvir status disponível/indisponível/incompatível.
-8. Exportar HTML e ler o arquivo; apagar sessão; apagar tudo.
+7. Phonon: escolher a voz em Configurações › Voz, Testar voz (carrega sob demanda, status anunciado), Descarregar da memória; opção avançada de escolher arquivos pelo diálogo do sistema.
+8. Exportar HTML e ler o arquivo.
+9. Privacidade: Salvar esta sessão; ouvir a confirmação; achar a sessão na lista "Sessões salvas", abrir e apagar (o foco vai para o título da lista); Encerrar e apagar a sessão atual; Redefinir preferências; Apagar tudo.
+10. Quando existirem (propostos): botão e atalho de sincronizar, pausar e perguntar, feedback por trecho.
 Registrar cada defeito com passo, esperado e obtido. Defeito impeditivo bloqueia o release (VID-024).
 
 Também: JAWS, zoom 200%/400%, alto contraste, painel estreito.

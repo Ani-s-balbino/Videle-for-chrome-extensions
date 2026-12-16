@@ -1,9 +1,9 @@
-/** Vozes do sistema via chrome.tts (SAPI 5 no Windows). Nada sai do dispositivo. */
+/** Vozes do sistema via chrome.tts (no Windows, as vozes instaladas que o Chrome expõe). Nada sai do dispositivo. */
 import { abortError, type SpeakOptions, type SpeechEngine, type VoiceOption } from './engine';
 
 export class ChromeTtsEngine implements SpeechEngine {
   readonly id = 'chrome' as const;
-  readonly label = 'Vozes do sistema (Chrome TTS / SAPI 5)';
+  readonly label = 'Vozes do sistema (Chrome TTS)';
   readonly remote = false;
 
   async listVoices(): Promise<VoiceOption[]> {

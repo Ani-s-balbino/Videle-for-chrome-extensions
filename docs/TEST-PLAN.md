@@ -1,5 +1,10 @@
 # Plano e relatório de testes
 
+Categorias obrigatórias (auditoria v1.2 §21): análise de requisitos, unitários, integração, funcionais, ponta a ponta,
+acessibilidade, segurança e privacidade, performance, regressão, revisão documental e avaliação editorial.
+Cada caso manual registra: ID, requisito, pré-condições, dados, passos, esperado, ambiente, obtido, evidência,
+severidade, status, responsável e data. Nada é marcado como aprovado sem execução registrada.
+
 ## Automatizados (Vitest + jsdom) — `npm test`
 | Arquivo | Cobre |
 |---|---|
@@ -13,6 +18,9 @@
 | phonon-validate.test | Cabeçalho safetensors, voz inválida, arquivos do modelo, idioma |
 | formats.test | Exportações, escape HTML/VTT/MD (R-04), transcrição descritiva, contexto do chat |
 | announcer.test | Limite de anúncios e foco preservado |
+| storage.test | Sessão temporária sem histórico (VID-036), salvar explícito e reabrir (VID-037), preferências separadas (VID-038), apagar uma/todas (VID-039), chave só na memória por padrão (VID-040), lembrar/remover (VID-041), migração da 0.2 |
+
+Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` com todos os testes passando, `npm run build` ok.
 
 ## Ponta a ponta no Chrome (Playwright, extensão carregada) — executado em 16/12/2026
 - Content script detectou o vídeo, título, duração e legendas; `seek` para 7 s levou o vídeo a 7 s; mensagem inválida ignorada.
@@ -24,10 +32,19 @@
   ~1 s após o clique, 24 kHz; Parar interrompe sem novos trechos; trocar de motor descarrega; nenhuma requisição externa,
   nenhum erro de CSP/worker/WASM. Amostras WAV das 4 vozes geradas para escuta.
 
-## Pendentes (precisam de Ani)
-| Gate | Por quê |
-|---|---|
-| Análise com chave Gemini real (YouTube e arquivo) | Formato da API mudou em 2026; confirmar modelo `gemini-3.8-flash` e schema. |
-| Gemini TTS real | Confirmar formato de áudio retornado. |
-| Roteiro NVDA (ACCESSIBILITY.md) | Teste humano obrigatório (VID-024). |
-| Qualidade editorial da audiodescrição | Avaliação com pessoas cegas e com baixa visão. |
+## Pendentes
+| Grupo | Cenários mínimos | Precisa de |
+|---|---|---|
+| Gemini real | YouTube público; arquivo pequeno; arquivo acima de 20 MB (e confirmação de que é apagado do Google); chat; TTS; chave inválida, cota, timeout, sem rede | Chave de Ani |
+| Ambiente acadêmico | Player da plataforma: conectar, tempo, seek, legendas, AD sob demanda | Link de Ani |
+| Acessibilidade | Roteiro de `ACCESSIBILITY.md` com NVDA + Chrome + Windows 11 | Ani |
+| Recuperação | Internet cai antes/durante Gemini TTS; volta; troca para Chrome TTS/Phonon | Chave + Claude |
+| Performance | Máquina de 4 GB; vídeo de 5 min e de 3 h; memória do Phonon em uso longo | Ani (máquina) |
+| Editorial | Aulas com fala rápida, sotaques, siglas, números, slides, gráficos, código, música e silêncio | Ani + participantes |
+| Pacote | Instalar o ZIP exato da loja num perfil limpo do Chrome | Claude + Ani |
+
+## Avaliação editorial (critérios)
+Transcrição: negações, números, nomes, siglas e termos preservados; fiel separada da revisada; inaudível marcado sem
+suposição; tempos e falantes corretos. Audiodescrição: só o visual relevante que a fala não traz; precisa, clara,
+concisa, no momento certo, sem redundância; gráficos, tabelas, slides e código com estrutura; observado separado de
+inferido; nada de emoções, intenções ou identidade como fato sem evidência.
