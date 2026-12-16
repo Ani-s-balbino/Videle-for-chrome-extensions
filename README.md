@@ -5,8 +5,8 @@ transcrição em texto corrido, audiodescrição falada e sincronizada, transcri
 com referências de tempo. Prioridade: pessoas cegas e com baixa visão.
 
 > Estado: **protótipo 0.1**. Os fluxos funcionam em testes automatizados e num Chrome real com respostas simuladas do
-> Gemini. Ainda faltam o teste com chave Gemini real, o teste com NVDA e a validação do Phonon com o modelo em português
-> (veja `docs/TEST-PLAN.md`).
+> Gemini, e o Phonon em português já fala num Chrome real com o modelo incluído. Ainda faltam o teste com chave Gemini
+> real e o teste com NVDA (veja `docs/TEST-PLAN.md`).
 
 ## Instalar (modo desenvolvedor)
 
@@ -38,19 +38,23 @@ npm test           # testes unitários
 |---|---|---|
 | Vozes do sistema | No computador (SAPI 5 no Windows) | Padrão. Instale uma voz pt-BR no Windows se não houver. |
 | Gemini TTS | Google | Pede autorização própria; envia o texto das descrições. |
-| Phonon local | No computador (WebAssembly) | Você fornece o modelo-base e a voz. Veja abaixo. |
+| Phonon local | No computador (WebAssembly) | Modelo em português e vozes incluídos na extensão. Veja abaixo. |
 
 ### Phonon local
 
-O runtime (`phonon-tts`, MIT/Apache-2.0) já vem na extensão. O Videle **não distribui** modelos nem vozes.
+O runtime (`phonon-tts`, MIT/Apache-2.0) e o modelo **Phonon 40m pt** (Gradium, CC BY-NC 4.0, uso não comercial)
+vão dentro da extensão, com as vozes Isadora (padrão), Rafaela e Kaua do catálogo oficial e a voz Lira (arquivo local de
+Ani; origem e licença não confirmadas). Fonte única: `src/phonon/catalog.ts`.
 
-1. No Hugging Face, aceite os termos do modelo **Phonon 40m** em português (CC BY-NC 4.0, uso não comercial) e baixe
-   `config.json`, `tokenizer.json` e `model.q8.gguf` (ou `model.safetensors`) para uma pasta.
-2. Tenha um arquivo de voz `.safetensors` exportado para Phonon (ex.: `Lira.safetensors`) e autorização para usar essa voz.
-3. Configurações › Phonon local › **Escolher pasta do modelo** e **Escolher arquivo de voz** › **Validar e carregar** ›
-   **Testar voz Phonon**. Depois escolha "Phonon" em Motor de voz.
+- Os arquivos ficam em `public/models/phonon/pt/` (`config.json`, `tokenizer.json`, `model.q8.gguf`, `voices/*.safetensors`)
+  e **não vão para o git** (`.gitignore`). Quem clonar o código precisa colocá-los ali antes do `npm run build`; o build
+  avisa se faltar algum e remove pastas ocultas (como `.cache/` do Hugging Face) do pacote.
+- O modelo só é carregado quando a voz Phonon for usada (ou em Configurações › Phonon local › **Carregar Phonon**) e é
+  liberado ao trocar de motor ou em **Descarregar da memória**.
+- Escolha a voz em Configurações › Voz. "Usar outro modelo ou voz do computador" continua disponível para modelos de
+  outros idiomas ou vozes próprias.
 
-Nada é enviado à internet nesse fluxo; o Videle guarda só a referência aos arquivos, nunca uma cópia.
+Nada é enviado à internet no Phonon.
 
 ## Estrutura
 

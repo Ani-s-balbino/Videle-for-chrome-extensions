@@ -134,3 +134,26 @@ export function checkConfig(text: string, lang: string): PhononCheck {
   }
   return { status: 'available', message: 'Configuração do modelo legível.' };
 }
+
+/**
+ * A voz precisa ter sido gerada para o mesmo codificador de voz do modelo: o config lista
+ * em embeddings_ext os embeddings aceitos ("sig@epoch") e o arquivo de voz traz sig e epoch
+ * nos metadados. Sem essas informações a decisão fica para o runtime.
+ */
+export function checkVoiceMatchesModel(voice: SafetensorsHeader, configText: string): PhononCheck {
+  let accepted: unknown;
+  try {
+    accepted = (JSON.parse(configText) as { embeddings_ext?: unknown }).embeddings_ext;
+  } catch {
+    return { status: 'incompatible', message: 'O config.json do modelo não é JSON válido. Baixe o modelo novamente.' };
+  }
+  const { sig, epoch } = voice.metadata;
+  if (!Array.isArray(accepted) || !sig || !epoch) return { status: 'available', message: 'Compatibilidade da voz será confirmada pelo runtime.' };
+  if (!accepted.includes(`${sig}@${epoch}`)) {
+    return {
+      status: 'incompatible',
+      message: `Esta voz foi feita para outro modelo (${sig}@${epoch}); o modelo aceita ${accepted.join(', ')}. Escolha uma voz do catálogo deste modelo.`,
+    };
+  }
+  return { status: 'available', message: 'Voz compatível com o modelo.' };
+}

@@ -9,6 +9,7 @@
 | gemini.test | Requisições, leitura das respostas nos dois formatos, erros, chave só no cabeçalho, cancelamento/timeout, fallback sem schema |
 | pcm.test | Áudio WAV e L16 |
 | scheduler.test | Sem fala sem ativação (VID-023), pausar-descrever-retomar, seek cancela (VID-008/019), parar (VID-009), vencidas, sem vozes sobrepostas |
+| phonon-engine.test | Carregamento pt com caminhos do pacote, idioma errado, modelo ausente, voz incompatível, reuso e carregamentos simultâneos, falha do runtime, voz escolhida, cancelamento, dispose, catálogo × arquivos locais |
 | phonon-validate.test | Cabeçalho safetensors, voz inválida, arquivos do modelo, idioma |
 | formats.test | Exportações, escape HTML/VTT/MD (R-04), transcrição descritiva, contexto do chat |
 | announcer.test | Limite de anúncios e foco preservado |
@@ -19,11 +20,14 @@
 - Runtime Phonon (WASM) iniciou dentro da extensão sob a CSP e leu os arquivos por `blob:` (recusou o tokenizer falso com erro do próprio runtime, como esperado).
 - Fluxo de análise com Gemini simulado: recusar consentimento ⇒ 0 requisições; aceitar ⇒ 1 requisição com chave no cabeçalho e não na URL; transcrição, descritiva e índice renderizados; abas por setas; exportação HTML gerada.
 
+- Phonon real no Chrome (16/12/2026, `dist/` carregado como extensão): 4 vozes listadas; carregamento ~0,5 s, primeira fala
+  ~1 s após o clique, 24 kHz; Parar interrompe sem novos trechos; trocar de motor descarrega; nenhuma requisição externa,
+  nenhum erro de CSP/worker/WASM. Amostras WAV das 4 vozes geradas para escuta.
+
 ## Pendentes (precisam de Ani)
 | Gate | Por quê |
 |---|---|
 | Análise com chave Gemini real (YouTube e arquivo) | Formato da API mudou em 2026; confirmar modelo `gemini-3.8-flash` e schema. |
 | Gemini TTS real | Confirmar formato de áudio retornado. |
-| Phonon com modelo 40m pt + voz Lira | Falta o modelo; medir tempo até a primeira fala. |
 | Roteiro NVDA (ACCESSIBILITY.md) | Teste humano obrigatório (VID-024). |
 | Qualidade editorial da audiodescrição | Avaliação com pessoas cegas e com baixa visão. |
