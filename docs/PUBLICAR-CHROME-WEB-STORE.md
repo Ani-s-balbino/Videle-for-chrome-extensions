@@ -56,7 +56,7 @@ Três ajustes recomendados antes de gerar o .zip:
 
 1. **Voz Lira.** Confirmado: a Lira foi criada por você com o desenho de voz do Phonon, não é clone de uma pessoa real. Então pode ir no pacote. Como foi gerada com o modelo Phonon, ela segue as mesmas condições de uso não comercial do item 2. Se um dia alguém perguntar, a resposta é "voz sintética original, criada para o Videle com o desenho de voz do Phonon".
 2. **Licença do modelo Phonon (CC BY-NC 4.0).** Permite distribuir de graça, para uso não comercial, desde que dê o crédito. Então: o Videle precisa continuar gratuito, sem anúncios e sem venda; a descrição da loja deve dar o crédito ao modelo; e os arquivos de licença do `phonon-tts` (LICENSE-MIT, LICENSE-APACHE, THIRD_PARTY_LICENSES.md) devem ir dentro do pacote, como o `THIRD_PARTY.md` já pede.
-3. **Versão.** O `manifest.json` está com `"version": "0.3.1"`. Cada novo envio para a loja precisa de um número maior que o anterior. Se fizer a versão BETA separada, acrescente " BETA" ao campo `name` do manifest dela.
+3. **Versão.** O `manifest.json` está com `"version": "0.4.0"`. Cada novo envio para a loja precisa de um número maior que o anterior. Se fizer a versão BETA separada, acrescente " BETA" ao campo `name` do manifest dela.
 
 O pacote tem cerca de 94 MB por causa do modelo. O limite da loja é 2 GB, então cabe sem problema, mas o download para os testadores leva alguns segundos a mais.
 
@@ -68,10 +68,10 @@ O `manifest.json` precisa ficar na raiz do .zip, e não dentro de uma subpasta "
 2. Cole este comando e pressione Enter:
 
 ```
-Compress-Archive -Path "C:\Projetos\Videle-chrome-estencion\videle\dist\*" -DestinationPath "C:\Projetos\Videle-chrome-estencion\videle-0.3.1.zip" -Force
+Compress-Archive -Path "C:\Projetos\Videle-chrome-estencion\videle\dist\*" -DestinationPath "C:\Projetos\Videle-chrome-estencion\videle-0.4.0.zip" -Force
 ```
 
-3. O arquivo `videle-0.3.1.zip` aparece em `C:\Projetos\Videle-chrome-estencion`.
+3. O arquivo `videle-0.4.0.zip` aparece em `C:\Projetos\Videle-chrome-estencion`.
 
 Alternativa pelo Explorador de Arquivos: entre na pasta `videle\dist`, selecione tudo com Ctrl+A, abra o menu de contexto (tecla Aplicação ou Shift+F10), vá em "Compactar para arquivo ZIP" (no Windows 11) ou "Enviar para" e depois "Pasta compactada". Note que é para selecionar o **conteúdo** da pasta dist, não a pasta dist em si.
 
@@ -114,6 +114,7 @@ Esta é a aba que mais causa rejeição. Respostas sugeridas:
 - `scripting`: Injeta, somente depois que o usuário clica em "Conectar ao vídeo" e autoriza o site, um script que encontra o elemento de vídeo da página e permite pausar, tocar e saltar para um trecho a partir do painel.
 - `tts`: Usa as vozes de síntese instaladas no sistema para ler as audiodescrições em voz alta.
 - `activeTab`: Dá acesso temporário à aba atual quando o usuário abre o Videle pelo ícone, pelo atalho Alt+Shift+V ou pelo menu de contexto, para identificar o vídeo dessa aba.
+- `tabCapture`: Só quando o usuário aciona "Capturar enquanto toca", grava o som e a imagem da aba do vídeo para gerar transcrição e audiodescrição de vídeos de plataformas que não oferecem o arquivo. A gravação fica na memória e só é enviada ao Gemini depois do consentimento do usuário.
 - `contextMenus`: Adiciona os itens "Conectar o Videle ao vídeo desta página" e "Abrir o Videle" ao menu de contexto, para que usuários de leitor de tela abram o painel pela tecla Aplicação ou Shift+F10.
 - **Permissão de host** `https://generativelanguage.googleapis.com/*`: Envia o vídeo escolhido para a API Google Gemini, com a chave do próprio usuário, para gerar transcrição e audiodescrição. Cada envio só acontece depois de um diálogo de consentimento explícito.
 - **Permissão de host opcional** `<all_urls>`: Não é concedida na instalação. É pedida site por site, apenas quando o usuário quer conectar o Videle a um vídeo naquele site, porque os vídeos podem estar em qualquer domínio.

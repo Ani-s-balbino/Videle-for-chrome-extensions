@@ -35,11 +35,17 @@
         <legend>Fonte do conteúdo</legend>
         <div><input type="radio" name="source" id="src-youtube" value="youtube" /> <label for="src-youtube">Vídeo público do YouTube (enviado ao Gemini pelo endereço)</label></div>
         <div><input type="radio" name="source" id="src-file" value="file" /> <label for="src-file">Arquivo de vídeo do meu computador (enviado ao Gemini)</label></div>
+        <div><input type="radio" name="source" id="src-page" value="page" /> <label for="src-page">Vídeo que está tocando nesta página (arquivo do player ou captura da aba, enviado ao Gemini)</label></div>
         <div><input type="radio" name="source" id="src-captions" value="captions" /> <label for="src-captions">Somente legendas da página (local, sem audiodescrição)</label></div>
       </fieldset>
       <div id="file-row" hidden>
         <label for="file-input">Arquivo de vídeo</label>
         <input type="file" id="file-input" accept="video/*" />
+      </div>
+      <div id="capture-row" class="row" hidden>
+        <button type="button" id="capture-start">Capturar enquanto toca</button>
+        <button type="button" id="capture-stop" hidden>Parar captura e analisar</button>
+        <button type="button" id="capture-cancel" hidden>Descartar captura</button>
       </div>
       <p id="source-help" class="muted"></p>
       <div class="row">
