@@ -18,7 +18,11 @@ npm test           # testes unitários
 
 1. Abra `chrome://extensions`, ative **Modo do desenvolvedor**.
 2. **Carregar sem compactação** → escolha a pasta `dist/`.
-3. Clique no ícone do Videle (ou `Alt+Shift+V`) para abrir o painel lateral.
+3. Abra o painel lateral de um destes jeitos:
+   - atalho `Alt+Shift+V` (funciona com o NVDA no modo de navegação e no modo de foco; para trocar, abra
+     chrome://extensions/shortcuts). Se o foco não for para o painel, `F6` alterna entre a página e o painel;
+   - menu de contexto da página (tecla Aplicação, `Shift+F10` ou botão direito) › **Abrir o Videle**;
+   - ícone do Videle na barra (fixe-o pelo menu Extensões, o ícone de quebra-cabeça).
 
 ## Usar
 

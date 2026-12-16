@@ -13,7 +13,7 @@ Alvo: WCAG 2.2 AA para a interface. Não declaramos conformidade sem teste manua
 - Texto corrido sem timestamps; versões com tempos e fiel sob demanda; transcrição descritiva para leitura linear/Braille.
 
 ## Roteiro manual (NVDA + Chrome + Windows 11) — pendente
-1. Abrir o painel por `Alt+Shift+V`; ouvir o título e o status.
+1. Abrir o painel por `Alt+Shift+V` e também pela tecla Aplicação / `Shift+F10` › "Abrir o Videle"; ouvir o título e o status; usar `F6` se o foco ficar na página.
 2. Conectar ao vídeo só com teclado; ouvir o anúncio do vídeo encontrado.
 3. Cadastrar a chave; ouvir confirmação.
 4. Analisar: diálogo lido por completo; recusar com `Esc`; aceitar; anúncio de conclusão sem perder o foco.
