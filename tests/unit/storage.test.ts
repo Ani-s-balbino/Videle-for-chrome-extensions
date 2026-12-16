@@ -108,3 +108,24 @@ describe('sessões (VID-036 a VID-039)', () => {
     expect(session.data()).toEqual({});
   });
 });
+
+describe('formato da chave (chaves novas "AQ." e antigas "AIza")', () => {
+  it('aceita os dois formatos e tira espaços, quebras de linha e aspas', () => {
+    const nova = 'AQ.' + 'Ab12Cd34Ef56-Gh78_Ij90Kl12Mn34Op56Qr78St90Uv12Wx34';
+    const antiga = 'AIza' + 'SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q';
+    expect(s.looksLikeApiKey(nova)).toBe(true);
+    expect(s.looksLikeApiKey(antiga)).toBe(true);
+    expect(s.looksLikeApiKey(` "${nova.slice(0, 20)}\n${nova.slice(20)}" `)).toBe(true);
+    expect(s.normalizeApiKey(` ${nova.slice(0, 20)}\r\n${nova.slice(20)} `)).toBe(nova);
+  });
+
+  it('recusa colagens que não são chave', () => {
+    expect(s.looksLikeApiKey('https://aistudio.google.com/apikey')).toBe(false);
+    expect(s.looksLikeApiKey('curta')).toBe(false);
+  });
+
+  it('grava a chave já limpa', async () => {
+    await s.setApiKey('  AQ.chaveDeTesteComUmTamanhoRazoavel_123 \n');
+    expect(await s.getApiKey()).toBe('AQ.chaveDeTesteComUmTamanhoRazoavel_123');
+  });
+});
