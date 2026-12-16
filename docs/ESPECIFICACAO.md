@@ -93,7 +93,18 @@ Descoberta durante a leitura: `phonon-tts` (Gradium, MIT/Apache-2.0) é o runtim
 roda num Web Worker do próprio navegador e aceita modelo e voz por URL ou bytes. **Não é necessário host nativo
 nem Native Messaging**: o runtime vai empacotado na extensão e os arquivos do usuário são lidos localmente.
 
-Fluxo:
+**Atualização 0.2 (D-008):** o modelo português e as vozes vêm dentro da extensão. Caminhos e vozes têm fonte única em
+`src/phonon/catalog.ts`; o `PhononEngine` (`src/phonon/engine.ts`) é o único que carrega e libera o runtime:
+- origem `bundled`: `chrome.runtime.getURL('models/phonon/pt/…')`, idioma `pt` obrigatório, `quant: 'q8'`, todas as vozes
+  do catálogo registradas por id; antes do runtime, confere `config.json` (idiomas) e o embedding de cada voz
+  (`sig@epoch` ∈ `embeddings_ext`);
+- origem `files`: o fluxo abaixo, agora como opção avançada;
+- carregamento sob demanda (primeiro uso ou botão Carregar), pedidos simultâneos compartilham a mesma promessa, instância
+  reaproveitada; `dispose()` ao trocar de motor, em "Descarregar da memória" e em "Apagar tudo";
+- `speak` usa `opts.voiceId` (preferência persistida em `prefs.voice.voiceId`); id desconhecido cai na voz padrão (Isadora);
+  áudio em `stream()` → `PcmPlayer` compartilhado; cancelamento pelo `AbortSignal` do scheduler.
+
+Fluxo com arquivos do usuário (opção avançada):
 1. Configurações › Voz › Phonon local. Texto explica: componentes são do usuário, licenças (Phonon 40m = CC BY-NC 4.0),
    autorização da voz, e que nada sai do computador.
 2. "Escolher pasta do modelo" (`showDirectoryPicker`, leitura) — deve conter `config.json`, `tokenizer.json` e

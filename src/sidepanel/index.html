@@ -160,25 +160,33 @@
 
         <section aria-labelledby="h-phonon" class="sub">
           <h3 id="h-phonon">Phonon local</h3>
-          <p>O Phonon gera a voz no seu computador. Nada é enviado à internet. O Videle não distribui modelos nem vozes: você escolhe arquivos que obteve por conta própria e é responsável pelas licenças (o modelo Phonon 40m é CC BY-NC 4.0, uso não comercial) e pela autorização de uso da voz.</p>
-          <p>Status: <strong id="phonon-status">não configurado</strong></p>
+          <p>O Phonon gera a voz no seu computador. Nada é enviado à internet. O modelo em português e as vozes Isadora, Rafaela e Kaua vêm com a extensão (Gradium, licença CC BY-NC 4.0: uso não comercial). O modelo é carregado só quando a voz Phonon for usada pela primeira vez, ou pelo botão abaixo.</p>
+          <p>Status: <strong id="phonon-status">não carregado</strong></p>
           <p id="phonon-message" class="muted"></p>
-          <dl class="kv">
-            <dt>Modelo-base</dt><dd id="phonon-model">nenhuma pasta escolhida</dd>
-            <dt>Voz</dt><dd id="phonon-voice">nenhum arquivo escolhido</dd>
-          </dl>
           <div class="row">
-            <button type="button" id="phonon-pick-model">Escolher pasta do modelo</button>
-            <button type="button" id="phonon-pick-voice">Escolher arquivo de voz</button>
-          </div>
-          <div class="row">
-            <button type="button" id="phonon-activate">Validar e carregar</button>
+            <button type="button" id="phonon-load">Carregar Phonon</button>
             <button type="button" id="phonon-test">Testar voz Phonon</button>
             <button type="button" id="phonon-cancel" hidden>Cancelar teste</button>
-            <button type="button" id="phonon-forget">Esquecer configuração do Phonon</button>
+            <button type="button" id="phonon-unload">Descarregar da memória</button>
           </div>
-          <input type="file" id="phonon-model-input" webkitdirectory multiple hidden />
-          <input type="file" id="phonon-voice-input" accept=".safetensors" hidden />
+          <details>
+            <summary>Usar outro modelo ou voz do computador</summary>
+            <p>Para um modelo Phonon de outro idioma ou uma voz própria. Você é responsável pelas licenças e pela autorização de uso da voz.</p>
+            <dl class="kv">
+              <dt>Modelo-base</dt><dd id="phonon-model">nenhuma pasta escolhida</dd>
+              <dt>Voz</dt><dd id="phonon-voice">nenhum arquivo escolhido</dd>
+            </dl>
+            <div class="row">
+              <button type="button" id="phonon-pick-model">Escolher pasta do modelo</button>
+              <button type="button" id="phonon-pick-voice">Escolher arquivo de voz</button>
+            </div>
+            <div class="row">
+              <button type="button" id="phonon-activate">Validar e carregar os arquivos escolhidos</button>
+              <button type="button" id="phonon-forget">Esquecer arquivos escolhidos</button>
+            </div>
+            <input type="file" id="phonon-model-input" webkitdirectory multiple hidden />
+            <input type="file" id="phonon-voice-input" accept=".safetensors" hidden />
+          </details>
         </section>
 
         <h3>Exportar</h3>

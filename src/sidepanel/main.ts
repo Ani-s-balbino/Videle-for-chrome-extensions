@@ -107,8 +107,9 @@ async function ensureVoiceReady(): Promise<boolean> {
     consents.tts = { purpose: 'tts', grantedAt: Date.now() };
   }
   if (engine === 'phonon' && !phononEngine.ready) {
-    announcer.say('O Phonon ainda não está carregado. Abra Configurações, Phonon local, e use Validar e carregar.');
-    return false;
+    // Carregamento sob demanda: só quando a voz Phonon é usada pela primeira vez.
+    announcer.say('Carregando a voz Phonon no computador.');
+    if (!(await phonon.ensureLoaded())) return false;
   }
   return true;
 }
@@ -566,7 +567,7 @@ async function refreshVoices() {
       ? 'Vozes do sistema; nada sai do computador.'
       : 'Não há voz em português instalada no sistema. Instale uma voz pt-BR nas configurações de fala do Windows.';
   } else if (prefs.voice.engine === 'gemini') note.textContent = 'O texto das descrições é enviado ao Google para gerar a voz. Pedirá autorização.';
-  else note.textContent = phononEngine.ready ? 'Phonon carregado; a voz é gerada no computador.' : 'Configure o Phonon local abaixo.';
+  else note.textContent = phononEngine.ready ? 'Phonon carregado; a voz é gerada no computador.' : 'O modelo Phonon será carregado no computador quando a voz for usada.';
 }
 
 async function savePrefsFromForm() {
@@ -655,8 +656,13 @@ async function init() {
   prefs = await loadPrefs();
   fillForm();
   selectTab = initTabs(document.querySelector('[role=tablist]')!);
-  phonon = new PhononSettings(phononEngine, announcer, () => $<HTMLSelectElement>('lang').value, () => void refreshVoices());
-  void phonon;
+  phonon = new PhononSettings(
+    phononEngine,
+    announcer,
+    () => $<HTMLSelectElement>('lang').value,
+    () => prefs.voice.voiceId,
+    () => void refreshVoices(),
+  );
   session = await loadSession();
   renderAll();
   await refreshVoices();
@@ -735,6 +741,8 @@ async function init() {
       fillForm();
       if (id === 'engine') {
         scheduler.stop();
+        // Ao trocar de motor, libera a memória do modelo Phonon (volta a carregar sob demanda).
+        if (prefs.voice.engine !== 'phonon' && phononEngine.ready) phonon.unload();
         updateAdButton();
         await refreshVoices();
       }

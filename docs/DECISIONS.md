@@ -33,3 +33,12 @@ Necessário teste com chave real antes de declarar a integração validada.
 
 ## D-007 · Licença GPL-3.0 para o código do Videle (spec v1.3)
 `phonon-tts` é MIT/Apache-2.0, compatível. Modelos e vozes mantêm suas licenças; inventário em `THIRD_PARTY.md`.
+
+## D-008 · Modelo Phonon português incluído na extensão (16/12/2026, pedido de Ani)
+Substitui parte de D-001: em vez de o usuário escolher a pasta, o modelo `gradium/phonon-40m-pt` (revisão ad0847cb)
+vai em `public/models/phonon/pt/` e é lido por `chrome.runtime.getURL`. Motivo: uso pessoal/não comercial, menos passos
+para uma pessoa cega configurar. Consequências: pacote ~94 MB; a licença CC BY-NC 4.0 do modelo e das vozes impede uso
+comercial do pacote; os pesos ficam fora do git. Carregamento sob demanda, instância única reaproveitada, `dispose` ao
+trocar de motor. Reprodução por `stream()` no `PcmPlayer` compartilhado (primeira fala em ~0,5 s após carregar, contra
+esperar a frase inteira com `synthWav`). O fluxo de arquivos do usuário continua como opção avançada.
+Voz Lira: incluída a pedido de Ani; embedding compatível (ba7a5a45@300), mas fora do catálogo oficial; origem e licença a confirmar.

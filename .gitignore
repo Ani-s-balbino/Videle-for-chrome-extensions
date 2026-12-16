@@ -4,3 +4,4 @@ dist
 .env
 *.safetensors
 *.gguf
+public/models/

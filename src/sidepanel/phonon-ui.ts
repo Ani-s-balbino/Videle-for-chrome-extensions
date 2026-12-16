@@ -1,5 +1,8 @@
-/** Configurações do Phonon local (spec §8.3, §13.6; ESPECIFICACAO §8). */
-import { PhononEngine } from '../phonon/engine';
+/**
+ * Configurações do Phonon local (spec §8.3, §13.6; ESPECIFICACAO §8).
+ * Só mostra estado e repassa cliques: quem carrega e libera o modelo é o PhononEngine.
+ */
+import { PhononEngine, type PhononSource } from '../phonon/engine';
 import { clearHandles, ensureRead, filesInDirectory, loadHandle, saveHandle } from '../phonon/handles';
 import { checkModelFiles, checkVoiceFile, pickModelFiles, type ModelFiles, type PhononStatus } from '../phonon/validate';
 import type { Announcer } from './announcer';
@@ -8,7 +11,7 @@ const STATUS_TEXT: Record<PhononStatus | 'none', string> = {
   available: 'disponível',
   unavailable: 'indisponível',
   incompatible: 'incompatível',
-  none: 'não configurado',
+  none: 'não carregado',
 };
 
 type Picker = Window & {
@@ -20,17 +23,22 @@ export class PhononSettings {
   private model: ModelFiles | null = null;
   private voice: File | null = null;
   private testController: AbortController | null = null;
+  /** Origem usada no último carregamento bem-sucedido ou pedido; o padrão é o modelo incluído. */
+  private source: 'bundled' | 'files' = 'bundled';
   private $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   constructor(
     readonly engine: PhononEngine,
     private announcer: Announcer,
     private getLang: () => string,
+    private getVoiceId: () => string,
     private onReadyChange: () => void,
   ) {
     this.$('phonon-pick-model').addEventListener('click', () => void this.pickModel());
     this.$('phonon-pick-voice').addEventListener('click', () => void this.pickVoice());
-    this.$('phonon-activate').addEventListener('click', () => void this.activate());
+    this.$('phonon-load').addEventListener('click', () => void this.ensureLoaded('bundled'));
+    this.$('phonon-unload').addEventListener('click', () => this.unload());
+    this.$('phonon-activate').addEventListener('click', () => void this.ensureLoaded('files'));
     this.$('phonon-test').addEventListener('click', () => void this.test());
     this.$('phonon-cancel').addEventListener('click', () => this.testController?.abort());
     this.$('phonon-forget').addEventListener('click', () => void this.forget());
@@ -57,14 +65,14 @@ export class PhononSettings {
     const file = await loadHandle<FileSystemFileHandle>('voiceFile').catch(() => undefined);
     if (dir) this.$('phonon-model').textContent = `${dir.name} (permissão será pedida ao carregar)`;
     if (file) this.$('phonon-voice').textContent = `${file.name} (permissão será pedida ao carregar)`;
-    if (dir || file) this.setStatus('unavailable', 'Configuração encontrada. Use "Validar e carregar" para ativar.', false);
+    if (dir || file) this.$('phonon-message').textContent = 'Há arquivos escolhidos antes. O modelo incluído continua sendo o padrão.';
   }
 
   private setModel(files: ModelFiles, label: string) {
     this.model = files;
     this.$('phonon-model').textContent = label;
     const check = checkModelFiles(files);
-    this.setStatus(check.status === 'available' ? 'unavailable' : check.status, check.status === 'available' ? 'Pasta do modelo lida. Escolha a voz e use "Validar e carregar".' : check.message);
+    this.setStatus(check.status === 'available' ? 'unavailable' : check.status, check.status === 'available' ? 'Pasta do modelo lida. Escolha a voz e use "Validar e carregar os arquivos escolhidos".' : check.message);
   }
 
   private async setVoice(file: File) {
@@ -76,7 +84,7 @@ export class PhononSettings {
     const check = checkVoiceFile(await file.arrayBuffer());
     this.voice = check.status === 'available' ? file : null;
     this.$('phonon-voice').textContent = file.name;
-    this.setStatus(check.status === 'available' ? 'unavailable' : check.status, check.status === 'available' ? 'Arquivo de voz lido. Use "Validar e carregar".' : check.message);
+    this.setStatus(check.status === 'available' ? 'unavailable' : check.status, check.status === 'available' ? 'Arquivo de voz lido. Use "Validar e carregar os arquivos escolhidos".' : check.message);
   }
 
   private async pickModel() {
@@ -116,33 +124,52 @@ export class PhononSettings {
     return !!this.model && !!this.voice;
   }
 
-  async activate(): Promise<boolean> {
-    if (!(await this.reopen())) {
-      this.setStatus('unavailable', 'Escolha a pasta do modelo-base e o arquivo de voz antes de carregar.');
-      return false;
+  /**
+   * Garante o Phonon carregado. Sem argumento, usa a última origem (padrão: modelo incluído).
+   * O motor reaproveita a instância e une pedidos simultâneos; aqui só se mostra o estado.
+   */
+  async ensureLoaded(source: 'bundled' | 'files' = this.source): Promise<boolean> {
+    let spec: PhononSource = { kind: 'bundled' };
+    if (source === 'files') {
+      if (!(await this.reopen())) {
+        this.setStatus('unavailable', 'Escolha a pasta do modelo-base e o arquivo de voz antes de carregar.');
+        return false;
+      }
+      spec = { kind: 'files', model: this.model!, voice: this.voice! };
     }
+    this.source = source;
     const lang = this.getLang().split('-')[0];
-    this.setStatus('unavailable', 'Validando e carregando no computador. Isso pode levar alguns minutos na primeira vez.');
-    const result = await this.engine.load({
-      model: this.model!,
-      voice: this.voice!,
-      lang,
-      onProgress: (t) => this.announcer.progress(t),
-    });
-    this.setStatus(result.status, result.message);
+    const button = this.$<HTMLButtonElement>(source === 'files' ? 'phonon-activate' : 'phonon-load');
+    if (!this.engine.ready) this.setStatus('none', 'Carregando o modelo de voz no computador. Na primeira vez pode levar alguns segundos.');
+    button.disabled = true;
+    this.$('phonon-status').textContent = this.engine.ready ? STATUS_TEXT.available : 'carregando';
+    try {
+      const result = await this.engine.load(spec, lang, (t) => this.announcer.progress(t));
+      this.setStatus(result.status, result.message);
+      return result.status === 'available';
+    } finally {
+      button.disabled = false;
+      this.onReadyChange();
+    }
+  }
+
+  /** Libera a memória do modelo; ele volta a ser carregado quando a voz Phonon for usada. */
+  unload() {
+    this.testController?.abort();
+    this.engine.dispose();
+    this.setStatus('none', 'Modelo descarregado da memória. Ele será carregado de novo quando a voz Phonon for usada.');
     this.onReadyChange();
-    return result.status === 'available';
   }
 
   async test() {
-    if (!this.engine.ready && !(await this.activate())) return;
+    if (!(await this.ensureLoaded())) return;
     this.testController?.abort();
     const controller = new AbortController();
     this.testController = controller;
     this.$('phonon-cancel').hidden = false;
     this.announcer.say('Gerando amostra da voz Phonon.');
     try {
-      await this.engine.speak('Olá. Esta é a voz que o Videle vai usar para descrever os vídeos.', { voiceId: '', lang: this.getLang(), rate: 1, volume: 1 }, controller.signal);
+      await this.engine.speak('Olá. Esta é a voz que o Videle vai usar para descrever os vídeos.', { voiceId: this.getVoiceId(), lang: this.getLang(), rate: 1, volume: 1 }, controller.signal);
       this.announcer.say('Amostra concluída.');
     } catch (e) {
       this.announcer.say(controller.signal.aborted ? 'Teste cancelado.' : `Falha ao gerar a amostra: ${(e as Error).message}`);
@@ -160,7 +187,8 @@ export class PhononSettings {
     this.voice = null;
     this.$('phonon-model').textContent = 'nenhuma pasta escolhida';
     this.$('phonon-voice').textContent = 'nenhum arquivo escolhido';
-    this.setStatus('none', 'Configuração do Phonon apagada. Os arquivos no seu computador não foram alterados nem excluídos.');
+    this.source = 'bundled';
+    this.setStatus('none', 'Arquivos escolhidos esquecidos; o modelo incluído volta a ser o padrão. Os arquivos no seu computador não foram alterados nem excluídos.');
     this.onReadyChange();
   }
 }
