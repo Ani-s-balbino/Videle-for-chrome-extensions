@@ -180,6 +180,46 @@ interface FrameProbe {
   url: string;
   videos: number;
   iframes: string[];
+  shadowHosts?: number;
+  canvases?: number;
+  blankFrames?: number;
+}
+/** Resultado da última procura nos quadros, para o diagnóstico. */
+let lastProbe: FrameProbe[] = [];
+
+/**
+ * Diagnóstico para quando o Videle não acha o vídeo: só domínios e contagens, sem caminhos, títulos ou conteúdo
+ * da página. A pessoa copia e manda para quem está ajudando.
+ */
+function diagnosticText(): string {
+  const host = (u: string) => {
+    try {
+      return new URL(u).hostname;
+    } catch {
+      return '(sem endereço)';
+    }
+  };
+  const lines = [`Videle ${chrome.runtime.getManifest().version}, diagnóstico da página`, `Página: ${host(tabUrl(connectedTabId ?? activeTabId) ?? '')}`];
+  if (!lastProbe.length) lines.push('Nenhum quadro lido (sem permissão ou ainda não conectado).');
+  for (const f of lastProbe) {
+    lines.push(
+      `Quadro ${f.frameId} (${host(f.url)}): vídeos ${f.videos}, shadow DOM ${f.shadowHosts ?? 0}, canvas ${f.canvases ?? 0}, quadros sem endereço ${f.blankFrames ?? 0}, quadros: ${f.iframes.map(host).join(', ') || 'nenhum'}`,
+    );
+  }
+  lines.push(`Conectado ao player: ${port ? 'sim' : 'não'}; vídeos vistos pelo player: ${videos.length}; legendas no player: ${videos.some((v) => v.hasTextTracks) ? 'sim' : 'não'}`);
+  return lines.join('\n');
+}
+
+async function copyDiagnostic() {
+  const text = diagnosticText();
+  $('diagnostic-text').textContent = text;
+  $('diagnostic-text').hidden = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    announcer.say('Diagnóstico copiado. Cole na conversa com quem está ajudando. Ele tem só domínios e contagens, nada do conteúdo da página.');
+  } catch {
+    announcer.say('Não consegui copiar. O diagnóstico está logo abaixo do botão, em texto.');
+  }
 }
 
 /** Lê, em cada quadro acessível, quantos vídeos há e quais quadros de outros sites existem. Não lê conteúdo. */
@@ -188,22 +228,38 @@ async function probeFrames(tabId: number): Promise<FrameProbe[]> {
     target: { tabId, allFrames: true },
     func: () => {
       // Conta também <video> dentro de shadow DOM (players como <mux-player>); chrome.dom alcança os fechados.
+      // Quadros (iframe) também podem estar em shadow DOM.
       let count = 0;
+      let shadowHosts = 0;
+      let canvases = 0;
+      let blankFrames = 0;
+      const iframes: string[] = [];
       const walk = (root: Document | ShadowRoot) => {
         for (const el of Array.from(root.querySelectorAll('*'))) {
           if (el.tagName === 'VIDEO') count++;
-          const sr = chrome.dom?.openOrClosedShadowRoot?.(el as HTMLElement) ?? el.shadowRoot;
-          if (sr) walk(sr);
+          else if (el.tagName === 'CANVAS') canvases++;
+          else if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') {
+            const src = (el as HTMLIFrameElement).src;
+            if (/^https?:/.test(src)) iframes.push(src);
+            else blankFrames++;
+          }
+          // chrome.dom só aceita HTMLElement (lança erro em SVG, o que derrubava a procura inteira na 0.4.2).
+          let sr: ShadowRoot | null = el.shadowRoot;
+          if (!sr && el instanceof HTMLElement) {
+            try {
+              sr = chrome.dom?.openOrClosedShadowRoot?.(el) ?? null;
+            } catch {
+              sr = null;
+            }
+          }
+          if (sr) {
+            shadowHosts++;
+            walk(sr);
+          }
         }
       };
       walk(document);
-      return {
-      url: location.href,
-      videos: count,
-      iframes: Array.from(document.querySelectorAll('iframe'))
-        .map((f) => f.src)
-        .filter((u) => /^https?:/.test(u)),
-    };
+      return { url: location.href, videos: count, iframes, shadowHosts, canvases, blankFrames };
     },
   });
   return results.filter((r) => r.result).map((r) => ({ frameId: r.frameId, ...(r.result as Omit<FrameProbe, 'frameId'>) }));
@@ -233,6 +289,8 @@ async function connect(tabIdArg?: number, fromMenu = false) {
 }
 
 async function attachToFrames(tabId: number, frames: FrameProbe[]) {
+  sourceChosenByUser = false;
+  lastProbe = frames;
   const allIframes = frames.flatMap((f) => f.iframes);
   embeddedYoutubeId = allIframes.map((u) => youtubeVideoId(u)).find(Boolean) ?? null;
   const target = frames.filter((f) => f.videos > 0).sort((a, b) => a.frameId - b.frameId)[0];
@@ -246,10 +304,10 @@ async function attachToFrames(tabId: number, frames: FrameProbe[]) {
       $('grant-frames').textContent = `Permitir acesso ao player (${hosts})`;
       return announcer.say(`O vídeo parece estar num quadro de outro site: ${hosts}. Use o botão Permitir acesso ao player.`);
     }
-    updateSourceHelp();
+    await autoSource();
     if (embeddedYoutubeId) return announcer.say('A página tem um vídeo do YouTube embutido. Escolha a fonte YouTube e use Analisar vídeo.');
     return announcer.say(
-      'Não encontrei o player de vídeo nesta página. Para ler a transcrição da plataforma, escolha a fonte Somente legendas ou transcrição da página. Para transcrição e audiodescrição com IA, escolha Vídeo que está tocando nesta página e use Capturar enquanto toca.',
+      'Não encontrei o player de vídeo nesta página. Para transcrição e audiodescrição com IA, use Capturar enquanto toca, na fonte Vídeo que está tocando nesta página. Se quiser ajuda, use Copiar diagnóstico da página.' + warnIfOtherSession(),
     );
   }
   $('grant-frames').hidden = true;
@@ -287,6 +345,8 @@ async function initTabTracking() {
   const got = await chrome.storage.session.get([KNOWN_TABS, PENDING_CONNECT]);
   knownTabs = (got[KNOWN_TABS] ?? {}) as typeof knownTabs;
   await refreshActiveTab();
+  if (youtubeVideoId(tabUrl(activeTabId) ?? '')) $<HTMLSelectElement>('source').value = 'youtube';
+  updateSourceHelp();
   chrome.tabs.onActivated.addListener((info) => {
     if (info.windowId === win.id) void refreshActiveTab();
   });
@@ -335,7 +395,9 @@ function onTabMessage(raw: unknown) {
       videos = msg.list;
       if (changedPage) scheduler.stop();
       renderVideos();
-      updateSourceHelp();
+      void autoSource();
+      const other = warnIfOtherSession();
+      if (other) window.setTimeout(() => announcer.say(other.trim()), 3500);
       break;
     }
     case 'state': {
@@ -370,6 +432,13 @@ function onTabMessage(raw: unknown) {
       announcer.say(text);
     }
   }
+}
+
+/** A sessão aberta é de outra página: aviso para ninguém ler a transcrição de uma aula como se fosse de outra. */
+function warnIfOtherSession(): string {
+  const here = pageUrl || tabUrl(connectedTabId ?? activeTabId) || '';
+  if (!session || !here || session.pageUrl === here) return '';
+  return ` Atenção: a sessão aberta no Videle é de outro vídeo (${session.title}); analise este vídeo para trocar, ou use Encerrar e apagar a sessão atual.`;
 }
 
 function renderVideos() {
@@ -408,8 +477,35 @@ function updateVideoInfo() {
 }
 
 // ---------- Fonte e análise ----------
-function source(): 'youtube' | 'file' | 'captions' | 'page' {
-  return (document.querySelector<HTMLInputElement>('input[name=source]:checked')?.value as never) ?? 'youtube';
+type SourceKind = 'youtube' | 'file' | 'captions' | 'page';
+function source(): SourceKind {
+  return ($<HTMLSelectElement>('source').value as SourceKind) || 'page';
+}
+
+const SOURCE_NAMES: Record<SourceKind, string> = {
+  page: 'Vídeo que está tocando nesta página',
+  youtube: 'Vídeo público do YouTube',
+  captions: 'Somente legendas ou transcrição da página',
+  file: 'Arquivo de vídeo do meu computador',
+};
+/** A pessoa trocou a fonte à mão depois da última conexão: não mudar sozinho. */
+let sourceChosenByUser = false;
+
+/**
+ * Escolhe a fonte mais adequada pelo que a página tem: YouTube (pelo endereço ou embutido) vai pelo endereço;
+ * com chave do Gemini, o vídeo da página (arquivo ou captura, com audiodescrição); sem chave, legendas ou
+ * transcrição da página (local). Anuncia só quando muda.
+ */
+async function autoSource() {
+  if (sourceChosenByUser || analysisController || recording) return;
+  const next: SourceKind = currentYoutubeId() ? 'youtube' : (await getApiKey()) ? 'page' : 'captions';
+  const sel = $<HTMLSelectElement>('source');
+  if (sel.value === next) return updateSourceHelp();
+  sel.value = next;
+  updateSourceHelp();
+  $('source-auto').textContent = `Fonte escolhida pelo Videle: ${SOURCE_NAMES[next]}. Você pode trocar.`;
+  // Depois do anúncio da conexão, para um não cortar o outro no leitor de tela.
+  window.setTimeout(() => announcer.say(`Fonte escolhida: ${SOURCE_NAMES[next]}. Para trocar, use a lista Fonte do conteúdo.`), 1500);
 }
 
 function updateSourceHelp() {
@@ -461,7 +557,10 @@ async function analyze(preset?: PageMedia) {
   let media = preset;
   if (s === 'page' && !media) {
     const v = selectedVideo();
-    if (!port || !v) return announcer.say('Conecte o Videle ao vídeo desta página primeiro.');
+    if (!port || !v) {
+      $('capture-row').hidden = false;
+      return announcer.say('Sem acesso ao player desta página. Use o botão Capturar enquanto toca: o Videle grava a aba enquanto você toca o vídeo do início ao fim.');
+    }
     if (classifyDirectSrc(v.src) !== 'file' || !v.src) {
       $('capture-row').hidden = false;
       return announcer.say('Este player não oferece um arquivo de vídeo direto. Use o botão Capturar enquanto toca.');
@@ -1219,13 +1318,13 @@ async function init() {
   await refreshSavedState();
   if (migrated.keyMovedToMemory) announcer.say('Atualização: a chave do Gemini agora fica só até fechar o Chrome. Para guardá-la, marque Lembrar a chave neste navegador.');
   if (migrated.sessionMoved) announcer.say('A sessão que você tinha mantido foi movida para Sessões salvas.');
-  $<HTMLInputElement>('src-youtube').checked = true;
   updateSourceHelp();
 
   void linkToWorker();
   $('deactivate').addEventListener('click', deactivate);
   $('connect').addEventListener('click', () => void connect());
   $('grant-frames').addEventListener('click', () => void grantFrames());
+  $('copy-diagnostic').addEventListener('click', () => void copyDiagnostic());
   void initTabTracking();
   $('video-select').addEventListener('change', (e) => {
     scheduler.stop();
@@ -1233,7 +1332,11 @@ async function init() {
     send({ kind: 'select', videoIndex: Number((e.target as HTMLSelectElement).value) });
     updateVideoInfo();
   });
-  document.querySelectorAll('input[name=source]').forEach((r) => r.addEventListener('change', updateSourceHelp));
+  $('source').addEventListener('change', () => {
+    sourceChosenByUser = true;
+    $('source-auto').textContent = 'Fonte escolhida por você.';
+    updateSourceHelp();
+  });
   $('analyze').addEventListener('click', () => void analyze());
   $('capture-start').addEventListener('click', () => void startCapture());
   $('capture-stop').addEventListener('click', () => void stopCapture());

@@ -23,7 +23,16 @@ if (!window.__videleBridge) {
    * Vídeos da página, inclusive dentro de shadow DOM (players como <mux-player> e media-chrome, usados por
    * plataformas de curso, escondem o <video> ali). chrome.dom alcança também shadow roots fechados.
    */
-  const shadowOf = (el: Element): ShadowRoot | null => chrome.dom?.openOrClosedShadowRoot?.(el as HTMLElement) ?? el.shadowRoot;
+  const shadowOf = (el: Element): ShadowRoot | null => {
+    if (el.shadowRoot) return el.shadowRoot;
+    // chrome.dom só aceita HTMLElement: em SVG lança erro (o que derrubava a procura na 0.4.2).
+    if (!(el instanceof HTMLElement)) return null;
+    try {
+      return chrome.dom?.openOrClosedShadowRoot?.(el) ?? null;
+    } catch {
+      return null;
+    }
+  };
   const videos = (): HTMLVideoElement[] => {
     const out: HTMLVideoElement[] = [];
     const walk = (root: Document | ShadowRoot) => {

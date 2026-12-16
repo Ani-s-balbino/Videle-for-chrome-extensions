@@ -23,7 +23,9 @@
       <div class="row">
         <button type="button" id="connect">Conectar ao vídeo desta aba</button>
         <button type="button" id="grant-frames" hidden>Permitir acesso ao player</button>
+        <button type="button" id="copy-diagnostic">Copiar diagnóstico da página</button>
       </div>
+      <pre id="diagnostic-text" class="muted" tabindex="0" aria-label="Diagnóstico da página" hidden></pre>
       <div id="video-choice" hidden>
         <label for="video-select">Esta página tem mais de um vídeo. Escolha qual analisar:</label>
         <select id="video-select"></select>
@@ -33,13 +35,16 @@
 
     <section aria-labelledby="h-analysis" class="card">
       <h2 id="h-analysis">Análise</h2>
-      <fieldset>
-        <legend>Fonte do conteúdo</legend>
-        <div><input type="radio" name="source" id="src-youtube" value="youtube" /> <label for="src-youtube">Vídeo público do YouTube (enviado ao Gemini pelo endereço)</label></div>
-        <div><input type="radio" name="source" id="src-file" value="file" /> <label for="src-file">Arquivo de vídeo do meu computador (enviado ao Gemini)</label></div>
-        <div><input type="radio" name="source" id="src-page" value="page" /> <label for="src-page">Vídeo que está tocando nesta página (arquivo do player ou captura da aba, enviado ao Gemini)</label></div>
-        <div><input type="radio" name="source" id="src-captions" value="captions" /> <label for="src-captions">Somente legendas ou transcrição da página (local, sem audiodescrição)</label></div>
-      </fieldset>
+      <div>
+        <label for="source">Fonte do conteúdo</label>
+        <select id="source" aria-describedby="source-auto">
+          <option value="page">Vídeo que está tocando nesta página (arquivo do player ou captura da aba, enviado ao Gemini)</option>
+          <option value="youtube">Vídeo público do YouTube (enviado ao Gemini pelo endereço)</option>
+          <option value="captions">Somente legendas ou transcrição da página (local, sem audiodescrição)</option>
+          <option value="file">Arquivo de vídeo do meu computador (enviado ao Gemini)</option>
+        </select>
+        <p id="source-auto" class="muted">O Videle escolhe a fonte mais adequada ao conectar; você pode trocar.</p>
+      </div>
       <div id="file-row" hidden>
         <label for="file-input">Arquivo de vídeo</label>
         <input type="file" id="file-input" accept="video/*" />
