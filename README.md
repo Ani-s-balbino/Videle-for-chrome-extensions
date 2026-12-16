@@ -73,4 +73,6 @@ Os documentos de concepção (`.docx`) na pasta acima continuam sendo a fonte de
 
 ## Licença
 
-GPL-3.0 (código do Videle). Componentes de terceiros: `THIRD_PARTY.md`.
+Projeto pessoal, gratuito e sem fins lucrativos. O **código** do Videle é GPL-3.0 (`LICENSE`). O **modelo Phonon e as
+vozes** incluídos não são GPL: são CC BY-NC 4.0 (Gradium), só para uso não comercial e com crédito. Detalhes em
+`docs/PRIVACY-SECURITY.md` (Finalidade e licenças) e `THIRD_PARTY.md`.
