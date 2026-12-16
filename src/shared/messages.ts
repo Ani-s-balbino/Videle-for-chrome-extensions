@@ -1,6 +1,8 @@
 /** Protocolo painel ⇄ aba (ESPECIFICACAO §3). Tudo que chega é validado antes de uso. */
 
 export const PORT_NAME = 'videle';
+/** Porta entre o painel lateral e o service worker (Alt+Shift+V e menu desativam o Videle, D-017). */
+export const PANEL_PORT = 'videle-panel';
 
 export interface VideoInfo {
   index: number;

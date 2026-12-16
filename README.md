@@ -24,12 +24,15 @@ npm test           # testes unitários
      chrome://extensions/shortcuts). Se o foco não for para o painel, `F6` alterna entre a página e o painel;
    - menu de contexto da página (tecla Aplicação, `Shift+F10` ou botão direito) › **Abrir o Videle**;
    - ícone do Videle na barra (fixe-o pelo menu Extensões, o ícone de quebra-cabeça).
+4. Para desativar o Videle (fechar o painel e parar voz, audiodescrição, captura e análise): `Alt+Shift+V` de novo,
+   menu de contexto › **Desativar o Videle**, ou o botão **Desativar o Videle** no topo do painel. A sessão atual fica
+   guardada até fechar o Chrome.
 
 ## Usar
 
 1. Abra um vídeo (YouTube público ou página com `<video>` HTML5) e clique em **Conectar ao vídeo desta aba**, ou, com o foco na página, abra o menu de contexto (tecla Aplicação ou Shift+F10) e escolha **Conectar o Videle ao vídeo desta página**. Se o player estiver num quadro de outro site, use **Permitir acesso ao player**.
    O Chrome pede permissão só para aquele site.
-2. Em **Configurações**, cole sua chave do Gemini ([Google AI Studio](https://aistudio.google.com/api-keys)) e use
+2. Em **Configurações**, cole sua chave do Gemini (passo a passo em [docs/CHAVE-GEMINI.md](docs/CHAVE-GEMINI.md)) e use
    **Usar esta chave**. Por padrão ela vale só até fechar o Chrome e não é gravada no disco. Marque **Lembrar a chave
    neste navegador** só se quiser; leia o aviso (não é um cofre). O Videle nunca pede login das plataformas de vídeo.
 3. Escolha a fonte (YouTube, arquivo do computador, vídeo que está tocando nesta página ou só as legendas da página)

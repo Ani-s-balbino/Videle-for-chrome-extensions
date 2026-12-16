@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 16/12/2026 (desativar pelo teclado, guia da chave Gemini)
+- `Alt+Shift+V` (e o ícone) agora também desativam o Videle quando o painel já está aberto na janela: fecha o painel e para voz, audiodescrição, captura e análise. A sessão atual continua guardada até fechar o Chrome (D-017).
+- Novo item no menu de contexto (tecla Aplicação, Shift+F10): "Desativar o Videle (fechar o painel e parar tudo)", que só aparece com o painel aberto.
+- Novo botão "Desativar o Videle" no topo do painel.
+- Novo guia `docs/CHAVE-GEMINI.md`: como criar, copiar, limitar e cuidar da chave do Gemini, com dicas para NVDA.
+
 ## 0.4.0 — 16/12/2026 (analisar qualquer vídeo da página, escolha de Ani)
 - Nova fonte "Vídeo que está tocando nesta página", em duas formas, nessa ordem:
   - Arquivo do player: se o `<video>` usa um arquivo direto, o Videle pede a permissão do domínio do arquivo, baixa e envia ao Gemini (com consentimento). Streaming em partes (HLS/DASH) não tem arquivo único.
