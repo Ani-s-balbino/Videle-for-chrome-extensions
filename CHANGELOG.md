@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 16/12/2026 (conexão com vídeos de plataformas de aula)
+- Corrigido: "Conectar ao vídeo" falhava com "Não consigo acessar esta aba" quando o painel não recebia o endereço da aba (caso da aula na Stack/Circle).
+- O ícone, o atalho Alt+Shift+V e o menu de contexto agora entregam ao painel o endereço da aba (guardado só na memória do Chrome).
+- Novo item no menu de contexto: "Conectar o Videle ao vídeo desta página" (abre o painel e conecta, sem clicar em nada).
+- O pedido de permissão do site sai do próprio botão "Conectar ao vídeo".
+- Vídeos dentro de quadros (iframe), como os players de plataformas de curso: o Videle procura o vídeo em todos os quadros e, se o player vier de outro domínio, mostra "Permitir acesso ao player (domínio)". YouTube incorporado é reconhecido como YouTube.
+- A mensagem "clique no ícone" foi trocada por instruções de teclado.
+
 ## 0.3.0 — 16/12/2026 (auditoria pré-lançamento v1.2)
 - Privacidade: sessão temporária por padrão (memória do Chrome); "Salvar esta sessão" explícito; lista de sessões salvas com abrir e apagar; "Redefinir preferências". A opção "Manter a sessão" saiu (sessão mantida antes vira sessão salva).
 - Chave Gemini só na memória por padrão; "Lembrar a chave neste navegador" opcional, com aviso de risco. Chave gravada pela 0.2 sem essa escolha passa para a memória.

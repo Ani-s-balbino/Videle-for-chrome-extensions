@@ -65,7 +65,8 @@ ficará local por padrão; compartilhar será uma ação separada com consentime
 | R-07 prompt injection | Instrução trata o vídeo como dado; saída validada por schema; respostas nunca executam ações. |
 | R-10 fala desatualizada | `generation` + `AbortController`; testes de corrida no `scheduler`. |
 | R-11 licenças | Código GPL-3.0 separado do modelo e das vozes CC BY-NC 4.0 (seção "Finalidade e licenças"); pesos fora do git; `THIRD_PARTY.md`. |
-| Menu de contexto (`contextMenus`) | Só cria o item "Abrir o Videle"; não lê o conteúdo da página (D-009). |
+| Menu de contexto (`contextMenus`) | Cria os itens "Conectar o Videle ao vídeo desta página" e "Abrir o Videle"; não lê o conteúdo da página (D-009). |
+| Endereço das abas onde a pessoa abriu o Videle | Guardado em `chrome.storage.session` (memória) para o painel saber qual aba conectar; sai ao fechar a aba ou o Chrome; nunca enviado (D-015). |
 | Mensagens entre páginas | Content script aceita só porta do próprio ID da extensão e comandos validados. |
 
 ## Reporte de vulnerabilidades e suporte

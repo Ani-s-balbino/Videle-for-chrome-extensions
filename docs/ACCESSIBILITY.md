@@ -14,7 +14,7 @@ Alvo: WCAG 2.2 AA para a interface. Não declaramos conformidade sem teste manua
 
 ## Roteiro manual (NVDA + Chrome + Windows 11) — pendente
 1. Abrir o painel por `Alt+Shift+V` e também pela tecla Aplicação / `Shift+F10` › "Abrir o Videle"; ouvir o título e o status; usar `F6` se o foco ficar na página.
-2. Conectar ao vídeo só com teclado; ouvir o anúncio do vídeo encontrado.
+2. Conectar ao vídeo só com teclado (botão do painel, ou menu de contexto "Conectar o Videle ao vídeo desta página"); ouvir o anúncio do vídeo encontrado; em player de iframe, achar e acionar "Permitir acesso ao player".
 3. Informar a chave; ouvir "só até fechar o Chrome"; marcar "Lembrar a chave" e confirmar que o aviso de risco é lido (descrição da caixa); remover a chave.
 4. Analisar: diálogo lido por completo; recusar com `Esc`; aceitar; anúncio de conclusão sem perder o foco.
 5. Navegar pelas abas com setas; ler a transcrição em modo de leitura; usar um tempo para saltar o vídeo.
