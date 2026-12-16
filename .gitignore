@@ -5,3 +5,7 @@ dist
 *.safetensors
 *.gguf
 public/models/
+
+# Só local, não vai para o GitHub
+CLAUDE.md
+.claude/
