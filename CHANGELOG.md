@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4 — 16/12/2026 (chaves novas do Gemini)
+- Corrigido: o Videle recusava as chaves novas do Google AI Studio (desde maio de 2026 elas começam com "AQ." e têm ponto) com "Isso não parece uma chave do Gemini". Agora aceita os dois formatos (AQ. e AIza) e tira sozinho espaços, quebras de linha e aspas que vêm ao copiar.
+- `docs/CHAVE-GEMINI.md`: explica os dois formatos.
+
 ## 0.4.3 — 16/12/2026 (fonte automática, diagnóstico, teste na DIO)
 - Corrigido (erro da 0.4.2): em páginas com ícones SVG, como YouTube e DIO, a procura do vídeo falhava inteira e o Videle dizia "Não encontrei o player de vídeo nesta página". A busca em shadow DOM agora ignora elementos que não são HTML.
 - A fonte do conteúdo virou uma lista (caixa de combinação) e o Videle escolhe a mais adequada ao conectar: YouTube quando a página é ou embute um vídeo do YouTube; com chave do Gemini, o vídeo da página (arquivo do player ou captura); sem chave, legendas ou transcrição da página. Anuncia a escolha; se a pessoa trocar, o Videle não muda mais sozinho até a próxima conexão.

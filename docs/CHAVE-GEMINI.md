@@ -33,7 +33,8 @@ YouTube.
      a conta não tem permissão naquele projeto (acontece em contas de escola ou empresa). Use uma conta pessoal ou
      peça permissão de Editor a quem administra o projeto.
 4. A chave aparece numa linha da tabela, com um botão para **copiar** (em inglês, "Copy" ou um ícone de copiar).
-   Copie. Ela é um texto longo de letras e números.
+   Copie. Ela é um texto longo de letras, números e sinais. As chaves novas (desde maio de 2026) começam com
+   **AQ.** (A, Q e ponto); as antigas começam com **AIza**. O Videle aceita os dois formatos.
 5. Abra o Videle (Alt+Shift+V), vá em **Configurações**, cole a chave no campo **Chave da API** e ative
    **Usar esta chave**. O Videle anuncia se a chave foi aceita.
    - Por padrão a chave vale só até fechar o Chrome e não é gravada no disco.
@@ -78,7 +79,7 @@ Assim, se a chave vazar, ela só serve para o Gemini.
 
 | O que o Videle diz | O que fazer |
 | --- | --- |
-| "Isso não parece uma chave do Gemini" | Copie de novo pelo botão de copiar do AI Studio, sem espaços nem quebras de linha. |
+| "Isso não parece uma chave do Gemini" | Copie de novo pelo botão de copiar do AI Studio. Espaços e quebras de linha são tirados sozinhos; a chave precisa ter só letras, números, ponto, hífen e sublinhado. (Até a versão 0.4.3 o Videle recusava por engano as chaves novas que começam com AQ.; corrigido na 0.4.4.) |
 | "A chave do Gemini foi recusada" | Confira se a chave não foi apagada ou desativada no AI Studio; crie outra se preciso. |
 | "A chave não tem permissão para este modelo ou recurso" ou "O modelo configurado pode não existir" | O projeto da chave pode estar sem acesso ao modelo escolhido. Em Configurações, troque o modelo de análise, ou crie a chave em outro projeto. |
 | "Limite de uso ou cota do Gemini atingido" | Espere alguns minutos (limite por minuto) ou até o dia seguinte (limite diário). |

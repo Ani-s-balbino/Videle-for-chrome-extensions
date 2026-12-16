@@ -65,7 +65,7 @@ export async function isApiKeyRemembered(): Promise<boolean> {
 
 /** Guarda a chave. Sem `remember`, fica só na memória do Chrome até fechar o navegador. */
 export async function setApiKey(key: string, remember = false): Promise<void> {
-  const v = key.trim();
+  const v = normalizeApiKey(key);
   if (remember) {
     await chrome.storage.local.set({ [K_CRED]: v, [K_CRED_REMEMBER]: true });
     await chrome.storage.session.remove(K_CRED);
@@ -88,9 +88,18 @@ export async function removeApiKey(): Promise<void> {
   await chrome.storage.local.remove([K_CRED, K_CRED_REMEMBER]);
 }
 
-/** Formato aproximado de chave do Google AI Studio; só para evitar colagens erradas. */
+/** Tira espaços, quebras de linha e aspas que vêm junto ao copiar a chave. */
+export function normalizeApiKey(key: string): string {
+  return key.replace(/\s+/g, '').replace(/^["'`]+|["'`]+$/g, '');
+}
+
+/**
+ * Formato aproximado de chave do Google AI Studio, só para evitar colagens erradas (um texto qualquer, um endereço).
+ * O Google tem dois formatos: as chaves antigas começam com "AIza"; as novas "chaves de autorização" (desde maio de
+ * 2026) começam com "AQ." e têm ponto. Aceita letras, números, ponto, hífen e sublinhado; quem decide é o Google.
+ */
 export function looksLikeApiKey(key: string): boolean {
-  return /^[A-Za-z0-9_-]{30,60}$/.test(key.trim());
+  return /^[A-Za-z0-9._-]{20,256}$/.test(normalizeApiKey(key));
 }
 
 // ---------- Sessão atual (temporária) e sessões salvas ----------
