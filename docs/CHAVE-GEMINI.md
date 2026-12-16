@@ -35,8 +35,10 @@ YouTube.
 4. A chave aparece numa linha da tabela, com um botão para **copiar** (em inglês, "Copy" ou um ícone de copiar).
    Copie. Ela é um texto longo de letras, números e sinais. As chaves novas (desde maio de 2026) começam com
    **AQ.** (A, Q e ponto); as antigas começam com **AIza**. O Videle aceita os dois formatos.
-5. Abra o Videle (Alt+Shift+V), vá em **Configurações**, cole a chave no campo **Chave da API** e ative
-   **Usar esta chave**. O Videle anuncia se a chave foi aceita.
+5. Abra o Videle (Alt+Shift+V), vá ao título **Configurações** (no NVDA, tecla 2 ou H), ative o botão para
+   expandir e depois **Chave do Gemini**. Cole a chave no campo **Chave da API** e ative **Usar esta chave**.
+   O Videle testa a chave na hora e anuncia "Funcionou" ou o motivo da recusa. O botão **Testar chave** repete o
+   teste quando quiser (ele envia só a chave ao Google, nenhum vídeo).
    - Por padrão a chave vale só até fechar o Chrome e não é gravada no disco.
    - Para não colar de novo toda vez, marque **Lembrar a chave neste navegador** antes de usar a chave. Ela fica
      gravada neste computador, então só faça isso num computador que só você usa.
@@ -82,4 +84,6 @@ Assim, se a chave vazar, ela só serve para o Gemini.
 | "Isso não parece uma chave do Gemini" | Copie de novo pelo botão de copiar do AI Studio. Espaços e quebras de linha são tirados sozinhos; a chave precisa ter só letras, números, ponto, hífen e sublinhado. (Até a versão 0.4.3 o Videle recusava por engano as chaves novas que começam com AQ.; corrigido na 0.4.4.) |
 | "A chave do Gemini foi recusada" | Confira se a chave não foi apagada ou desativada no AI Studio; crie outra se preciso. |
 | "A chave não tem permissão para este modelo ou recurso" ou "O modelo configurado pode não existir" | O projeto da chave pode estar sem acesso ao modelo escolhido. Em Configurações, troque o modelo de análise, ou crie a chave em outro projeto. |
+| "O Google recusou o tipo desta chave (ACCESS_TOKEN_TYPE_UNSUPPORTED)" | Acontece com algumas chaves "AQ.". No AI Studio, em Get API key, confira se a chave está ligada a um projeto e não está restrita a outra API; se continuar, apague e crie outra chave dentro desse projeto. Use **Testar chave** depois. |
+| "O Gemini respondeu com erro do servidor (indisponível ou sobrecarregado)" | O Videle já tenta de novo duas vezes. Espere alguns minutos ou troque o modelo de análise em Configurações › Modelos. Se acontecer sempre, use **Copiar diagnóstico da página** e mande o texto (ele traz o código do erro, nunca a chave). |
 | "Limite de uso ou cota do Gemini atingido" | Espere alguns minutos (limite por minuto) ou até o dia seguinte (limite diário). |

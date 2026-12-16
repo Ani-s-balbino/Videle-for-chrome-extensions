@@ -2,6 +2,17 @@
 
 Formato: contexto → decisão → alternativas → consequências. Decisões marcadas **(a confirmar)** aguardam Ani.
 
+## D-020 · Painel em seções recolhíveis; Configurações fora das abas; erros do Gemini com o motivo do Google (16/12/2026, pedido de Ani)
+Ani relatou que as seções e as Configurações ficavam sempre abertas, deixando o painel longo, e que o painel ganhava
+rolagem horizontal com texto cortado (causa: o `<pre>` do diagnóstico não quebrava linha e alargava a grade inteira).
+Decisão: cada seção tem um botão no título (padrão disclosure do WAI-ARIA, `aria-expanded`), que funciona com Enter e
+Espaço e mantém a navegação por títulos do NVDA; o estado fica em `localStorage`. Configurações virou seção própria,
+fechada por padrão, com subseções fechadas. Audiodescrição falada começa fechada; Vídeo, Análise e Resultados abertos.
+Gemini "sempre indisponível": a mensagem genérica escondia o motivo. Agora o erro mostra o status HTTP e o motivo do
+Google; 5xx tem duas novas tentativas; ACCESS_TOKEN_TYPE_UNSUPPORTED (chaves AQ. recusadas pelo tipo) e 404 de modelo
+têm mensagens próprias; "Testar chave" (GET da ficha do modelo, só a chave vai ao Google, sem conteúdo, por isso sem
+diálogo de consentimento) roda ao usar uma chave nova; o diagnóstico da página inclui o resultado e o último erro.
+
 ## D-019 · Fonte como lista com escolha automática; diagnóstico da página (16/12/2026, teste de Ani na DIO)
 Ani: a fonte em botões de opção começava sempre em "YouTube público" e falhava na primeira tentativa em plataformas
 de curso; pediu lista de seleção ou detecção pela página. Decisão: `<select>` com escolha automática a cada conexão

@@ -20,6 +20,7 @@ import { ANALYSIS_TIMEOUT_MS, CHAT_TIMEOUT_MS, INLINE_LIMIT_BYTES } from '../pro
 import {
   analyzeVideo,
   chat as geminiChat,
+  checkKey,
   deleteUploadedFile,
   GeminiError,
   uploadFile,
@@ -64,10 +65,18 @@ import { askConsent } from './consent';
 import { PhononSettings } from './phonon-ui';
 import { renderChapters, renderSegmentList, renderTranscript, seekButton } from './render';
 import { initTabs } from './tabs';
+import { initCollapsibles, type Collapsibles } from './collapsible';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const announcer = new Announcer($('status'));
+
+/** Último erro do Gemini (status, motivo e hora), para o diagnóstico. Nunca guarda a chave. */
+let lastGeminiError = '';
+function geminiErrorText(e: GeminiError): string {
+  lastGeminiError = `${new Date().toLocaleTimeString('pt-BR')} ${e.code}${e.httpStatus ? `, HTTP ${e.httpStatus}` : ''}${e.reason ? `, ${e.reason}` : ''}`;
+  return e.explain();
+}
 const consentDialog = $<HTMLDialogElement>('consent');
 
 let prefs: Preferences;
@@ -207,6 +216,7 @@ function diagnosticText(): string {
     );
   }
   lines.push(`Conectado ao player: ${port ? 'sim' : 'não'}; vídeos vistos pelo player: ${videos.length}; legendas no player: ${videos.some((v) => v.hasTextTracks) ? 'sim' : 'não'}`);
+  lines.push(`Gemini: ${keyTestSummary || 'chave ainda não testada'}; modelo de análise ${prefs.analysisModel}; último erro: ${lastGeminiError || 'nenhum'}`);
   return lines.join('\n');
 }
 
@@ -214,6 +224,7 @@ async function copyDiagnostic() {
   const text = diagnosticText();
   $('diagnostic-text').textContent = text;
   $('diagnostic-text').hidden = false;
+  $('hide-diagnostic').hidden = false;
   try {
     await navigator.clipboard.writeText(text);
     announcer.say('Diagnóstico copiado. Cole na conversa com quem está ajudando. Ele tem só domínios e contagens, nada do conteúdo da página.');
@@ -531,8 +542,8 @@ function updateSourceHelp() {
 async function requireKey(): Promise<string | null> {
   const key = await getApiKey();
   if (!key) {
-    selectTab('tab-settings');
-    announcer.say('Cadastre sua chave do Gemini em Configurações antes de analisar.');
+    openSection('body-key', 'api-key');
+    announcer.say('Cadastre sua chave do Gemini em Configurações antes de analisar. O foco foi para o campo da chave.');
   }
   return key;
 }
@@ -693,7 +704,8 @@ async function analyze(preset?: PageMedia) {
     if (e instanceof DirectFileError) {
       $('capture-row').hidden = false;
       announcer.say(e.code === 'aborted' ? e.message : `${e.message} Você pode usar Capturar enquanto toca.`);
-    } else if (e instanceof GeminiError || e instanceof AnalysisValidationError) announcer.say(e.message);
+    } else if (e instanceof GeminiError) announcer.say(geminiErrorText(e));
+    else if (e instanceof AnalysisValidationError) announcer.say(e.message);
     else announcer.say('A análise falhou por um erro inesperado. O que já existia foi mantido.');
   } finally {
     analysisController = null;
@@ -1038,6 +1050,7 @@ function pauseAndAsk() {
     askFocus = null;
   }
   updateFocusLabel();
+  sections?.expand('body-results');
   selectTab('tab-chat');
   $('chat-input').focus();
   announcer.say(
@@ -1133,7 +1146,7 @@ async function askChat(e: SubmitEvent) {
     input.value = question;
     renderChat();
     if (controller.signal.aborted) announcer.say(askFocus ? 'Pergunta cancelada. O vídeo continua pausado.' : 'Pergunta cancelada.');
-    else announcer.say(err instanceof GeminiError ? err.message : 'Não foi possível obter resposta.');
+    else announcer.say(err instanceof GeminiError ? geminiErrorText(err) : 'Não foi possível obter resposta.');
   } finally {
     chatController = null;
     $('chat-cancel').hidden = true;
@@ -1211,7 +1224,7 @@ async function testVoice() {
   try {
     await engines[prefs.voice.engine].speak('Esta é a voz do Videle. No slide, um gráfico de barras mostra o crescimento das vendas.', prefs.voice, controller.signal);
   } catch (e) {
-    if (!isAbort(e)) announcer.say(`A voz falhou: ${(e as Error).message}`);
+    if (!isAbort(e)) announcer.say(`A voz falhou: ${e instanceof GeminiError ? geminiErrorText(e) : (e as Error).message}`);
   } finally {
     $('stop-voice').removeEventListener('click', stop);
   }
@@ -1249,6 +1262,43 @@ function exportAs(kind: string) {
 }
 
 let selectTab: (id: string) => void = () => undefined;
+let sections: Collapsibles | null = null;
+
+/** Abre uma seção recolhida (e as que a contêm) e, se pedido, leva o foco a um campo dentro dela. */
+function openSection(bodyId: string, focusId?: string) {
+  const btn = sections?.expand(bodyId);
+  const target = focusId ? document.getElementById(focusId) : btn;
+  target?.scrollIntoView({ block: 'nearest' });
+  target?.focus();
+}
+
+// ---------- Teste da chave (0.4.5) ----------
+let keyTestSummary = '';
+/** Pergunta ao Google se a chave e o modelo de análise funcionam. Envia só a chave (GET da ficha do modelo). */
+async function testKey(): Promise<boolean> {
+  const apiKey = await getApiKey();
+  const out = $('key-test');
+  if (!apiKey) {
+    out.textContent = 'Nenhuma chave para testar.';
+    announcer.say('Nenhuma chave para testar. Cole a chave e use Usar esta chave.');
+    return false;
+  }
+  const kind = apiKey.startsWith('AQ.') ? 'formato novo AQ.' : apiKey.startsWith('AIza') ? 'formato AIza' : 'formato desconhecido';
+  out.textContent = 'Testando a chave…';
+  try {
+    const name = await checkKey(prefs.analysisModel, { apiKey });
+    keyTestSummary = `chave aceita (${kind}), modelo encontrado`;
+    out.textContent = `Funcionou: o Google aceitou a chave (${kind}) e o modelo ${name} está disponível para ela.`;
+    announcer.say(out.textContent);
+    return true;
+  } catch (e) {
+    const msg = e instanceof GeminiError ? geminiErrorText(e) : 'O teste falhou por um erro inesperado.';
+    keyTestSummary = `teste falhou (${kind})${e instanceof GeminiError ? `: ${e.code}${e.httpStatus ? ` HTTP ${e.httpStatus}` : ''}${e.reason ? ` ${e.reason}` : ''}` : ''}`;
+    out.textContent = `Não funcionou. ${msg}`;
+    announcer.say(out.textContent);
+    return false;
+  }
+}
 
 // ---------- Desativar (D-017) ----------
 /**
@@ -1303,6 +1353,7 @@ async function init() {
   prefs = await loadPrefs();
   fillForm();
   selectTab = initTabs(document.querySelector('[role=tablist]')!);
+  sections = initCollapsibles(document, window.localStorage);
   phonon = new PhononSettings(
     phononEngine,
     announcer,
@@ -1325,6 +1376,12 @@ async function init() {
   $('connect').addEventListener('click', () => void connect());
   $('grant-frames').addEventListener('click', () => void grantFrames());
   $('copy-diagnostic').addEventListener('click', () => void copyDiagnostic());
+  $('hide-diagnostic').addEventListener('click', () => {
+    $('diagnostic-text').hidden = true;
+    $('hide-diagnostic').hidden = true;
+    $('copy-diagnostic').focus();
+  });
+  $('test-key').addEventListener('click', () => void testKey());
   void initTabTracking();
   $('video-select').addEventListener('change', (e) => {
     scheduler.stop();
@@ -1427,11 +1484,15 @@ async function init() {
     await setApiKey(v, remember);
     $<HTMLInputElement>('api-key').value = '';
     await refreshKeyState();
-    announcer.say(remember ? 'Chave lembrada neste navegador.' : 'Chave em uso até fechar o Chrome. Ela não foi gravada no disco.');
+    announcer.say(remember ? 'Chave lembrada neste navegador. Testando a chave.' : 'Chave em uso até fechar o Chrome. Ela não foi gravada no disco. Testando a chave.');
+    geminiEngine.clearCache();
+    await testKey();
   });
   $('remove-key').addEventListener('click', async () => {
     await removeApiKey();
     geminiEngine.clearCache();
+    keyTestSummary = '';
+    $('key-test').textContent = '';
     await refreshKeyState();
     announcer.say('Chave removida. Os resultados da sessão foram mantidos.');
   });

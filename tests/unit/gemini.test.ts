@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   analyzeVideo,
+  checkKey,
+  parseGoogleError,
   buildAnalysisRequest,
   classifyHttpError,
   deleteUploadedFile,
@@ -39,7 +41,8 @@ describe('adaptador Gemini', () => {
     expect(classifyHttpError(400, '{"error":{"message":"API key not valid"}}').code).toBe('invalid-key');
     expect(classifyHttpError(429, '').code).toBe('quota');
     expect(classifyHttpError(503, '').code).toBe('unavailable');
-    expect(classifyHttpError(404, 'model not found').code).toBe('bad-request');
+    expect(classifyHttpError(404, 'model not found').code).toBe('model-not-found');
+    expect(classifyHttpError(400, 'bad').code).toBe('bad-request');
   });
 
   it('envia a chave em cabeçalho, nunca na URL', async () => {
@@ -91,5 +94,62 @@ describe('deleteUploadedFile', () => {
   it('falha de rede devolve false sem lançar', async () => {
     const fetchImpl = (async () => { throw new TypeError('offline'); }) as unknown as typeof fetch;
     expect(await deleteUploadedFile('files/x', { apiKey: 'K', fetchImpl })).toBe(false);
+  });
+
+  describe('diagnóstico de erros do Google (0.4.5)', () => {
+    const aqBody = JSON.stringify({ error: { code: 401, message: 'API key not valid. Please pass a valid API key.', status: 'UNAUTHENTICATED', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'ACCESS_TOKEN_TYPE_UNSUPPORTED' }] } });
+
+    it('reconhece a recusa de chave AQ. (ACCESS_TOKEN_TYPE_UNSUPPORTED) e mostra o motivo', () => {
+      const e = classifyHttpError(401, aqBody);
+      expect(e.code).toBe('key-type');
+      expect(e.httpStatus).toBe(401);
+      expect(e.explain()).toMatch(/HTTP 401, ACCESS_TOKEN_TYPE_UNSUPPORTED/);
+    });
+
+    it('lê o erro mesmo quando vem dentro de uma lista', () => {
+      expect(parseGoogleError('[{"error":{"code":403,"status":"PERMISSION_DENIED","message":"Permission denied","details":[{"reason":"ACCESS_DENIED"}]}}]')).toEqual({ status: 'PERMISSION_DENIED', reason: 'ACCESS_DENIED', message: 'Permission denied' });
+    });
+
+    it('erro 5xx guarda status e mensagem do Google', () => {
+      const e = classifyHttpError(503, '{"error":{"code":503,"message":"The model is overloaded.","status":"UNAVAILABLE"}}');
+      expect(e.code).toBe('unavailable');
+      expect(e.explain()).toContain('HTTP 503, UNAVAILABLE, The model is overloaded.');
+    });
+
+    it('tenta de novo após 503 e funciona na segunda vez', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{"error":{"code":503,"status":"UNAVAILABLE"}}', { status: 503 }))
+        .mockResolvedValueOnce(okResponse({ ok: 1 }));
+      await expect(postJson('https://x', {}, { apiKey: 'k', timeoutMs: 1000, fetchImpl, retryDelaysMs: [1] })).resolves.toEqual({ ok: 1 });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('desiste depois das novas tentativas', async () => {
+      const fetchImpl = vi.fn().mockImplementation(async () => new Response('{}', { status: 500 }));
+      await expect(postJson('https://x', {}, { apiKey: 'k', timeoutMs: 1000, fetchImpl, retryDelaysMs: [1, 1] })).rejects.toMatchObject({ code: 'unavailable', httpStatus: 500 });
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+    });
+
+    it('não repete erros de chave', async () => {
+      const fetchImpl = vi.fn().mockImplementation(async () => new Response(aqBody, { status: 401 }));
+      await expect(postJson('https://x', {}, { apiKey: 'k', timeoutMs: 1000, fetchImpl, retryDelaysMs: [1] })).rejects.toMatchObject({ code: 'key-type' });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it('testa a chave com GET da ficha do modelo, chave no cabeçalho', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(okResponse({ name: 'models/gemini-3.8-flash', displayName: 'Gemini 3.8 Flash' }));
+      await expect(checkKey('gemini-3.8-flash', { apiKey: 'AQ.abc', fetchImpl })).resolves.toBe('Gemini 3.8 Flash');
+      const [url, init] = fetchImpl.mock.calls[0];
+      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash');
+      expect(url).not.toContain('AQ.abc');
+      expect(init.headers['x-goog-api-key']).toBe('AQ.abc');
+      expect(init.method).toBeUndefined();
+    });
+
+    it('teste da chave devolve o motivo do Google', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(new Response(aqBody, { status: 401 }));
+      await expect(checkKey('m', { apiKey: 'AQ.x', fetchImpl })).rejects.toMatchObject({ code: 'key-type', reason: 'ACCESS_TOKEN_TYPE_UNSUPPORTED' });
+    });
   });
 });
