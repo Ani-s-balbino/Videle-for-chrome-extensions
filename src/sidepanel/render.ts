@@ -71,9 +71,8 @@ export function renderTranscript(
         s.textContent = `${para.speaker}: `;
         p.append(s);
       }
+      // Texto corrido sem tempos, para leitura contínua com leitor de tela; os tempos ficam na visão "Com tempos".
       matches += highlight(p, para.text, query);
-      p.append(' ');
-      p.append(seekButton(para.startMs, onSeek));
       container.append(p);
     }
   } else {

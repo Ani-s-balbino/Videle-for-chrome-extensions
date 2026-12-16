@@ -28,6 +28,7 @@ import {
 } from '../providers/gemini';
 import { analysisInstruction, chatInstruction } from '../providers/prompts';
 import { cuesToSegments } from '../session/captions';
+import { extractTimedLines, MIN_TRANSCRIPT_LINES, timedLinesToCues, type TimedLine } from '../capture/page-transcript';
 import { buildChatContext, buildFocusedContext, extractTimestampRefs } from '../session/chat-context';
 import {
   clearEverything,
@@ -185,13 +186,25 @@ interface FrameProbe {
 async function probeFrames(tabId: number): Promise<FrameProbe[]> {
   const results = await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
-    func: () => ({
+    func: () => {
+      // Conta também <video> dentro de shadow DOM (players como <mux-player>); chrome.dom alcança os fechados.
+      let count = 0;
+      const walk = (root: Document | ShadowRoot) => {
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          if (el.tagName === 'VIDEO') count++;
+          const sr = chrome.dom?.openOrClosedShadowRoot?.(el as HTMLElement) ?? el.shadowRoot;
+          if (sr) walk(sr);
+        }
+      };
+      walk(document);
+      return {
       url: location.href,
-      videos: document.querySelectorAll('video').length,
+      videos: count,
       iframes: Array.from(document.querySelectorAll('iframe'))
         .map((f) => f.src)
         .filter((u) => /^https?:/.test(u)),
-    }),
+    };
+    },
   });
   return results.filter((r) => r.result).map((r) => ({ frameId: r.frameId, ...(r.result as Omit<FrameProbe, 'frameId'>) }));
 }
@@ -235,7 +248,9 @@ async function attachToFrames(tabId: number, frames: FrameProbe[]) {
     }
     updateSourceHelp();
     if (embeddedYoutubeId) return announcer.say('A página tem um vídeo do YouTube embutido. Escolha a fonte YouTube e use Analisar vídeo.');
-    return announcer.say('Não encontrei nenhum vídeo nesta página. Se o vídeo estiver protegido, o Videle não consegue acessá-lo.');
+    return announcer.say(
+      'Não encontrei o player de vídeo nesta página. Para ler a transcrição da plataforma, escolha a fonte Somente legendas ou transcrição da página. Para transcrição e audiodescrição com IA, escolha Vídeo que está tocando nesta página e use Capturar enquanto toca.',
+    );
   }
   $('grant-frames').hidden = true;
   pendingFrameOrigins = [];
@@ -350,6 +365,8 @@ function onTabMessage(raw: unknown) {
         'play-blocked': 'O site não permitiu retomar o vídeo automaticamente. Use o player para continuar.',
         'no-tracks': 'Este vídeo não oferece legendas acessíveis à extensão.',
       }[msg.code];
+      // Sem legendas no player, tenta a transcrição que a plataforma mostra na página (ex.: painel Transcrição).
+      if (msg.code === 'no-tracks' && source() === 'captions') return void readPageTranscript(false);
       announcer.say(text);
     }
   }
@@ -412,7 +429,7 @@ function updateSourceHelp() {
   }
   if (s === 'youtube') help.textContent = yt ? 'O endereço público do vídeo será enviado ao Gemini, que acessa o vídeo diretamente. Vídeos privados ou não listados podem falhar.' : 'A aba conectada não é um vídeo do YouTube. Escolha outra fonte.';
   else if (s === 'file') help.textContent = `O arquivo será enviado ao Gemini. Arquivos acima de 20 MB são enviados pela File API do Google.`;
-  else help.textContent = 'Usa só as legendas que a página oferece. Nada é enviado; não há audiodescrição nesta opção.';
+  else help.textContent = 'Usa as legendas do player ou, se não houver, a transcrição que a plataforma mostra na página (abra o painel Transcrição dela antes). Nada é enviado; não há audiodescrição nesta opção.';
 }
 
 async function requireKey(): Promise<string | null> {
@@ -455,7 +472,7 @@ async function analyze(preset?: PageMedia) {
     media = { fetchSrc: v.src, offsetMs: 0, notes: [], method: 'Gemini via arquivo do player' };
   }
   if (s === 'captions') {
-    if (!port) return announcer.say('Conecte o Videle ao vídeo da aba primeiro.');
+    if (!port) return readPageTranscript(true);
     announcer.say('Lendo legendas da página.');
     return send({ kind: 'readTracks' });
   }
@@ -677,7 +694,39 @@ function cancelCapture() {
   announcer.say('Captura descartada. Nada foi enviado.');
 }
 
-function buildCaptionSession(cues: { startMs: number; endMs: number; text: string }[], language: string) {
+/**
+ * Lê a transcrição que a plataforma mostra na página (linhas "tempo + texto"), em todos os quadros acessíveis.
+ * Nada é enviado. `askPermission`: só quando chamado direto do clique (o pedido precisa do gesto).
+ */
+async function readPageTranscript(askPermission: boolean) {
+  const tabId = connectedTabId ?? activeTabId;
+  const url = tabUrl(tabId);
+  if (tabId === undefined) return announcer.say('Não encontrei a aba ativa.');
+  if (askPermission && url && /^https?:/.test(url)) {
+    const granted = await chrome.permissions.request({ origins: [originPattern(url)] }).catch(() => false);
+    if (!granted) return announcer.say('Permissão negada para este site. Nada foi lido da página.');
+  }
+  announcer.say('Procurando a transcrição na página.');
+  let lines: TimedLine[] = [];
+  try {
+    const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: extractTimedLines });
+    const best = results.map((r) => (r.result ?? []) as TimedLine[]).sort((a, b) => b.length - a.length)[0];
+    lines = best ?? [];
+  } catch {
+    return announcer.say(url ? 'O navegador não permitiu ler esta página.' : NO_ACCESS_HELP);
+  }
+  const durationMs = player?.durationMs || selectedVideo()?.durationMs || 0;
+  const cues = timedLinesToCues(lines, durationMs);
+  if (cues.length < MIN_TRANSCRIPT_LINES)
+    return announcer.say(
+      'Não encontrei legendas nem transcrição nesta página. Se a plataforma tiver um botão Transcrição, abra a transcrição na página e tente de novo.',
+    );
+  if (!pageTitle) pageTitle = (await chrome.scripting.executeScript({ target: { tabId }, func: () => document.title }).catch(() => []))[0]?.result ?? '';
+  if (!pageUrl && url) pageUrl = url;
+  buildCaptionSession(cues, 'pt', 'transcrição mostrada pela página');
+}
+
+function buildCaptionSession(cues: { startMs: number; endMs: number; text: string }[], language: string, method = 'legendas fornecidas pela página') {
   const segments = cuesToSegments(cues);
   const durationMs = player?.durationMs || selectedVideo()?.durationMs || 0;
   session = {
@@ -694,7 +743,7 @@ function buildCaptionSession(cues: { startMs: number; endMs: number; text: strin
     coverage: {
       analyzedFromMs: segments[0]?.startMs ?? 0,
       analyzedToMs: segments[segments.length - 1]?.endMs ?? 0,
-      method: 'legendas fornecidas pela página',
+      method,
       notes: ['Sem análise visual: não há audiodescrição.', 'Legendas da plataforma podem conter erros.'],
     },
     segments,
@@ -704,7 +753,9 @@ function buildCaptionSession(cues: { startMs: number; endMs: number; text: strin
   };
   void persist();
   renderAll();
-  announcer.say(`Transcrição criada a partir de ${segments.length} legendas. Não há audiodescrição nesta fonte.`);
+  const end = segments[segments.length - 1]?.endMs ?? 0;
+  const partial = durationMs > 0 && end < durationMs * 0.9 ? ` Ela cobre até ${spokenTime(end)} de ${spokenTime(durationMs)}.` : '';
+  announcer.say(`Transcrição criada a partir de ${segments.length} ${method.startsWith('transcrição') ? 'falas da transcrição da página' : 'legendas'}.${partial} Leia na aba Transcrição; o texto corrido vem sem tempos. Não há audiodescrição nesta fonte.`);
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
