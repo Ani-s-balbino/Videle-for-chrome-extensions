@@ -32,7 +32,9 @@ npm test           # testes unitários
 2. Em **Configurações**, cole sua chave do Gemini ([Google AI Studio](https://aistudio.google.com/api-keys)) e use
    **Usar esta chave**. Por padrão ela vale só até fechar o Chrome e não é gravada no disco. Marque **Lembrar a chave
    neste navegador** só se quiser; leia o aviso (não é um cofre). O Videle nunca pede login das plataformas de vídeo.
-3. Escolha a fonte (YouTube, arquivo do computador ou só as legendas da página) e **Analisar vídeo**.
+3. Escolha a fonte (YouTube, arquivo do computador, vídeo que está tocando nesta página ou só as legendas da página)
+   e **Analisar vídeo**. Na fonte da página, se o player não oferecer um arquivo direto, use **Capturar enquanto toca**:
+   o vídeo volta ao início e o Videle grava a aba até o fim (leva o tempo do vídeo).
    Antes de qualquer envio aparece um diálogo dizendo o que vai, para quem e para quê.
 4. Leia a transcrição, a audiodescrição, a transcrição descritiva e o índice; os tempos são botões que levam o vídeo ao ponto.
 5. **Iniciar audiodescrição**: no modo padrão o vídeo pausa em cada descrição, a voz fala e o vídeo continua.
