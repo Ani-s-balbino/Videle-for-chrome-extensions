@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — 16/12/2026 (aula da Stack: player em shadow DOM e transcrição da página)
+- Corrigido: na aula da Stack o Videle dizia "Não encontrei nenhum vídeo nesta página". Players como o da Stack/Circle escondem o `<video>` dentro de shadow DOM; agora o Videle procura lá também (inclusive em shadow DOM fechado, pela API `chrome.dom`). Testado no Chrome com um player simulado assim; falta conferir na Stack real.
+- A fonte "Somente legendas" virou "Somente legendas ou transcrição da página": usa as legendas do player e, se não houver, lê a transcrição que a plataforma mostra na página (linhas com tempo e texto, como o painel Transcrição da Stack). Local, nada é enviado.
+- Texto corrido da transcrição sem tempos, para ler direto com leitor de tela. Os tempos ficam na visão "Com tempos".
+- Mensagem de vídeo não encontrado agora indica as alternativas (transcrição da página ou Capturar enquanto toca).
+
 ## 0.4.1 — 16/12/2026 (desativar pelo teclado, guia da chave Gemini)
 - `Alt+Shift+V` (e o ícone) agora também desativam o Videle quando o painel já está aberto na janela: fecha o painel e para voz, audiodescrição, captura e análise. A sessão atual continua guardada até fechar o Chrome (D-017).
 - Novo item no menu de contexto (tecla Aplicação, Shift+F10): "Desativar o Videle (fechar o painel e parar tudo)", que só aparece com o painel aberto.

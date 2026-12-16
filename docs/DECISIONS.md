@@ -2,6 +2,15 @@
 
 Formato: contexto → decisão → alternativas → consequências. Decisões marcadas **(a confirmar)** aguardam Ani.
 
+## D-018 · Player em shadow DOM e transcrição da página como fonte local (16/12/2026, teste de Ani na Stack)
+Na Stack o painel dizia "Não encontrei nenhum vídeo": o player (estilo media-chrome/Mux) fica em shadow DOM, que
+`querySelectorAll('video')` não alcança. Decisão: procurar `<video>` percorrendo shadow roots, com
+`chrome.dom.openOrClosedShadowRoot` para os fechados. Ani pediu ainda para aproveitar a transcrição que a plataforma
+mostra: a fonte de legendas passa a ler, se o player não tiver legendas, linhas "tempo + texto" do DOM
+(`src/capture/page-transcript.ts`), sem IA e sem envio, e o texto corrido deixa de mostrar tempos (Ani: tempos só
+quando pedir, pela visão "Com tempos"). Limites: se a plataforma só desenha as linhas visíveis ou o painel estiver
+fechado, a leitura fica parcial e o Videle diz até onde cobriu.
+
 ## D-017 · Alt+Shift+V também desativa o Videle (16/12/2026, pedido de Ani após teste com NVDA)
 Ani: o atalho abria o painel mas não fechava, e não havia como parar a extensão pelo teclado. Decisão: o ícone e o
 atalho (`_execute_action`) alternam por janela; o menu de contexto ganha "Desativar o Videle (fechar o painel e parar

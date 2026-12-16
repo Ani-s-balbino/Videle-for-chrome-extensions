@@ -19,7 +19,23 @@ if (!window.__videleBridge) {
   let lastStateSent = 0;
   let pendingState: number | undefined;
 
-  const videos = (): HTMLVideoElement[] => Array.from(document.querySelectorAll('video'));
+  /**
+   * Vídeos da página, inclusive dentro de shadow DOM (players como <mux-player> e media-chrome, usados por
+   * plataformas de curso, escondem o <video> ali). chrome.dom alcança também shadow roots fechados.
+   */
+  const shadowOf = (el: Element): ShadowRoot | null => chrome.dom?.openOrClosedShadowRoot?.(el as HTMLElement) ?? el.shadowRoot;
+  const videos = (): HTMLVideoElement[] => {
+    const out: HTMLVideoElement[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        if (el instanceof HTMLVideoElement) out.push(el);
+        const sr = shadowOf(el);
+        if (sr) walk(sr);
+      }
+    };
+    walk(document);
+    return out;
+  };
 
   const isVisible = (v: HTMLVideoElement): boolean => {
     const r = v.getBoundingClientRect();
