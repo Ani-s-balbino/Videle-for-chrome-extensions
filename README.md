@@ -4,9 +4,9 @@ Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreen
 transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice clicável e chat
 com referências de tempo. Prioridade: pessoas cegas e com baixa visão.
 
-> Estado: **versão 0.4.0, em preparação para lançamento, ainda não publicada.** Os fluxos passam nos testes
-> automatizados e num Chrome real com respostas simuladas do Gemini; o Phonon em português fala num Chrome real.
-> **Ainda não validado:** análise, chat e voz com chave Gemini real; uso completo com NVDA; qualidade da transcrição e
+> Estado: **versão 0.4.5, pré-lançamento, ainda não publicada na Chrome Web Store.** Os fluxos passam nos testes
+> automatizados, o Phonon em português fala num Chrome real, e a autora testou com chave Gemini real e com o NVDA.
+> **Em teste agora:** uso por outras pessoas, para achar situações ainda não previstas, e qualidade da transcrição e
 > da audiodescrição com pessoas cegas e com baixa visão. Pendências em `docs/PLANO.md`; evidências em `docs/TEST-PLAN.md`.
 
 ## Instalar (modo desenvolvedor)
@@ -65,6 +65,11 @@ Ani, criada no desenho de voz do Phonon). Fonte única: `src/phonon/catalog.ts`.
 - Os arquivos ficam em `public/models/phonon/pt/` (`config.json`, `tokenizer.json`, `model.q8.gguf`, `voices/*.safetensors`)
   e **não vão para o git** (`.gitignore`). Quem clonar o código precisa colocá-los ali antes do `npm run build`; o build
   avisa se faltar algum e remove pastas ocultas (como `.cache/` do Hugging Face) do pacote.
+- Onde conseguir: o zip de cada versão em
+  [Releases](https://github.com/Ani-s-balbino/Videle-for-chrome-extensions/releases) já traz o modelo e todas as vozes.
+  Para gerar a partir do código, baixe o modelo em [gradium/phonon-40m-pt](https://huggingface.co/gradium/phonon-40m-pt)
+  e as vozes Isadora, Rafaela e Kaua do catálogo [gradium/phonon-voices](https://huggingface.co/gradium/phonon-voices)
+  (nomes dos arquivos em `src/phonon/catalog.ts`). A voz Lira não está no catálogo público: só vem no zip do Release.
 - O modelo só é carregado quando a voz Phonon for usada (ou em Configurações › Phonon local › **Carregar Phonon**) e é
   liberado ao trocar de motor ou em **Descarregar da memória**.
 - Escolha a voz em Configurações › Voz. "Usar outro modelo ou voz do computador" continua disponível para modelos de
