@@ -170,8 +170,8 @@ describe('catálogo de vozes', () => {
     expect(new Set(BUNDLED_VOICES.map((v) => v.id)).size).toBe(BUNDLED_VOICES.length);
   });
 
-  it('voz sem origem confirmada é identificada como tal', () => {
-    expect(voiceLabel(BUNDLED_VOICES.find((v) => v.id === 'Lira')!)).toMatch(/origem não confirmada/);
+  it('voz própria é identificada como tal', () => {
+    expect(voiceLabel(BUNDLED_VOICES.find((v) => v.id === 'Lira')!)).toMatch(/voz própria/);
   });
 
   // Só roda onde os arquivos do modelo estão presentes (não vão para o git).
