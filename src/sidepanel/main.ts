@@ -26,7 +26,7 @@ import {
 } from '../providers/gemini';
 import { analysisInstruction, chatInstruction } from '../providers/prompts';
 import { cuesToSegments } from '../session/captions';
-import { buildChatContext, extractTimestampRefs } from '../session/chat-context';
+import { buildChatContext, buildFocusedContext, extractTimestampRefs } from '../session/chat-context';
 import {
   clearEverything,
   clearSession,
@@ -55,7 +55,7 @@ import { newId, type EngineId, type Preferences, type Segment, type VideoSession
 import { ChromeTtsEngine } from '../speech/chrome-tts';
 import { isAbort, type SpeechEngine } from '../speech/engine';
 import { GeminiTtsEngine } from '../speech/gemini-tts';
-import { DescriptionScheduler } from '../speech/scheduler';
+import { DescriptionScheduler, SEEK_THRESHOLD_MS } from '../speech/scheduler';
 import { Announcer } from './announcer';
 import { askConsent } from './consent';
 import { PhononSettings } from './phonon-ui';
@@ -74,6 +74,10 @@ let pageUrl = '';
 let pageTitle = '';
 let videos: VideoInfo[] = [];
 let player: PlayerState | null = null;
+/** Quando chegou o último estado do player (para estimar o tempo atual se o vídeo estiver tocando). */
+let playerAt = 0;
+/** Ponto em foco do "pausar e perguntar" (VID-028); null = pergunta sobre a sessão inteira. */
+let askFocus: { centerMs: number } | null = null;
 let analysisController: AbortController | null = null;
 let chatController: AbortController | null = null;
 const consents: Partial<Record<ConsentToken['purpose'], ConsentToken>> = {};
@@ -186,7 +190,15 @@ function onTabMessage(raw: unknown) {
     case 'state': {
       const first = !player;
       player = msg.state;
+      playerAt = performance.now();
       scheduler.onState(msg.state);
+      // Se a pessoa mudar o ponto durante a pergunta, o trecho em foco acompanha (com o vídeo pausado).
+      if (askFocus && msg.state.paused && Math.abs(msg.state.currentMs - askFocus.centerMs) > SEEK_THRESHOLD_MS) {
+        askFocus = { centerMs: msg.state.currentMs };
+        updateFocusLabel();
+        announcer.say(`Trecho da pergunta atualizado para ${spokenTime(msg.state.currentMs)}.`);
+      }
+      $('resume-video').hidden = !(askFocus && msg.state.paused);
       $('player-time').textContent = `${msg.state.paused ? 'Pausado' : 'Reproduzindo'} em ${formatMs(msg.state.currentMs)} de ${formatMs(msg.state.durationMs)}.`;
       if (first) updateVideoInfo();
       break;
@@ -536,6 +548,74 @@ async function speakOne(seg: Segment) {
   if (await ensureVoiceReady()) scheduler.speakSegment(seg);
 }
 
+/** Tempo atual estimado do player: o último estado mais o tempo decorrido, se estiver tocando. */
+function currentPlayerState(): PlayerState | null {
+  if (!player) return null;
+  if (player.paused || player.ended) return player;
+  const elapsed = (performance.now() - playerAt) * player.rate;
+  return { ...player, currentMs: Math.min(player.durationMs || Infinity, player.currentMs + elapsed) };
+}
+
+/** Sincronizar audiodescrição com o vídeo (VID-025). Mesmo comportamento pelo botão e pelo atalho. */
+function syncAd() {
+  if (!session?.segments.some((s) => s.type === 'description')) return announcer.say('Não há audiodescrição nesta sessão para sincronizar.');
+  if (!port) return announcer.say('O vídeo não está conectado. Use Conectar ao vídeo desta aba e tente de novo.');
+  const state = currentPlayerState();
+  if (!state) return announcer.say('Não consegui ler o tempo do vídeo. Dê play ou pause no player e tente de novo.');
+  const { next, skipped } = scheduler.resync(state);
+  const where = `Sincronizado em ${spokenTime(state.currentMs)}.`;
+  const nextText = next ? ` Próxima descrição em ${spokenTime(next.startMs)}.` : ' Não há mais descrições depois deste ponto.';
+  const off = scheduler.active ? '' : ' A audiodescrição automática está desligada; use Iniciar audiodescrição ou Descrever agora.';
+  announcer.say(where + nextText + (skipped ? ` ${plural(skipped, 'descrição anterior ficou', 'descrições anteriores ficaram')} para trás.` : '') + off);
+}
+
+// ---------- Pausar e perguntar (VID-028, VID-029) ----------
+function updateFocusLabel() {
+  const win = Number($<HTMLSelectElement>('chat-window').value);
+  $('chat-focus-row').hidden = !askFocus;
+  if (!askFocus || !win) {
+    $('chat-focus').textContent = askFocus
+      ? `Vídeo pausado em ${formatMs(askFocus.centerMs)}. A pergunta usará a sessão inteira.`
+      : 'A pergunta usa a sessão inteira. Para perguntar sobre um momento, use "Pausar e perguntar sobre este trecho".';
+    return;
+  }
+  const dur = session?.durationMs || player?.durationMs || 0;
+  const from = Math.max(0, askFocus.centerMs - win);
+  const to = dur ? Math.min(dur, askFocus.centerMs + win) : askFocus.centerMs + win;
+  $('chat-focus').textContent = `Pergunta sobre o trecho de ${formatMs(from)} a ${formatMs(to)} (vídeo pausado em ${formatMs(askFocus.centerMs)}). Só esse trecho da sessão é enviado.`;
+}
+
+function pauseAndAsk() {
+  if (!session) return announcer.say('Analise um vídeo antes de fazer perguntas.');
+  scheduler.cancelSpeech();
+  chrome.tts.stop();
+  const state = currentPlayerState();
+  if (port && state) {
+    send({ kind: 'pause' });
+    askFocus = { centerMs: state.currentMs };
+    $('resume-video').hidden = false;
+  } else {
+    askFocus = null;
+  }
+  updateFocusLabel();
+  selectTab('tab-chat');
+  $('chat-input').focus();
+  announcer.say(
+    askFocus
+      ? `Vídeo pausado em ${spokenTime(askFocus.centerMs)}. Escreva sua pergunta sobre este trecho ou use uma ação rápida. O vídeo só volta quando você pedir.`
+      : 'O vídeo não está conectado; a pergunta usará a sessão inteira.',
+  );
+}
+
+function resumeVideo() {
+  if (!port) return announcer.say('O vídeo não está conectado.');
+  send({ kind: 'play' });
+  askFocus = null;
+  updateFocusLabel();
+  $('resume-video').hidden = true;
+  announcer.say('Vídeo retomado.');
+}
+
 function stopVoice() {
   const wasActive = scheduler.active;
   scheduler.stop();
@@ -572,29 +652,34 @@ async function askChat(e: SubmitEvent) {
   if (chatController) return announcer.say('Aguarde a resposta anterior.');
   const apiKey = await requireKey();
   if (!apiKey) return;
+  const win = Number($<HTMLSelectElement>('chat-window').value);
+  const focused = askFocus && win ? { centerMs: askFocus.centerMs, win } : null;
   if (!consents.chat) {
     const ok = await askConsent(consentDialog, {
       title: 'Enviar pergunta ao Gemini?',
-      data: 'Sua pergunta e os dados desta sessão (transcrição, audiodescrição, sons, textos na tela e índice). O vídeo não é enviado de novo.',
+      data: focused
+        ? `Sua pergunta e só o trecho de ${formatMs(Math.max(0, focused.centerMs - focused.win))} a ${formatMs(session.durationMs ? Math.min(session.durationMs, focused.centerMs + focused.win) : focused.centerMs + focused.win)} desta sessão (fala, audiodescrição, sons e textos na tela), mais o título e o capítulo. O vídeo não é enviado de novo.`
+        : 'Sua pergunta e os dados desta sessão (transcrição, audiodescrição, sons, textos na tela e índice). O vídeo não é enviado de novo.',
       recipient: `Google — Gemini API, modelo ${prefs.analysisModel}`,
       purpose: 'Responder perguntas sobre este vídeo com referência aos momentos.',
     });
     if (!ok) return announcer.say('Pergunta não enviada.');
     consents.chat = { purpose: 'chat', grantedAt: Date.now() };
   }
-  session.chat.push({ id: newId('msg'), role: 'user', text: question, timestampRefs: [] });
+  session.chat.push({ id: newId('msg'), role: 'user', text: focused ? `[Sobre ${formatMs(focused.centerMs)}] ${question}` : question, timestampRefs: focused ? [focused.centerMs] : [] });
   input.value = '';
   renderChat();
-  announcer.say('Pergunta enviada. Aguardando resposta.');
+  announcer.say('Pergunta enviada. Aguardando resposta. Você pode cancelar.');
   const controller = new AbortController();
   chatController = controller;
+  $('chat-cancel').hidden = false;
   try {
     const history = session.chat.slice(-12).map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('model' as const), text: m.text }));
     const answer = await geminiChat(
       consents.chat as ConsentToken & { purpose: 'chat' },
       prefs.analysisModel,
       chatInstruction($<HTMLSelectElement>('lang').value),
-      buildChatContext(session),
+      focused ? buildFocusedContext(session, focused.centerMs, focused.win) : buildChatContext(session),
       history,
       { apiKey, signal: controller.signal, timeoutMs: CHAT_TIMEOUT_MS },
     );
@@ -607,9 +692,11 @@ async function askChat(e: SubmitEvent) {
     session.chat.pop();
     input.value = question;
     renderChat();
-    announcer.say(err instanceof GeminiError ? err.message : 'Não foi possível obter resposta.');
+    if (controller.signal.aborted) announcer.say(askFocus ? 'Pergunta cancelada. O vídeo continua pausado.' : 'Pergunta cancelada.');
+    else announcer.say(err instanceof GeminiError ? err.message : 'Não foi possível obter resposta.');
   } finally {
     chatController = null;
+    $('chat-cancel').hidden = true;
   }
 }
 
@@ -770,6 +857,19 @@ async function init() {
     if (!(await ensureVoiceReady())) return;
     if (!scheduler.repeat()) announcer.say('Nenhuma descrição foi falada ainda.');
   });
+  $('ad-sync').addEventListener('click', syncAd);
+  $('pause-ask').addEventListener('click', pauseAndAsk);
+  $('resume-video').addEventListener('click', resumeVideo);
+  // Atalho global (chrome.commands, alterável em chrome://extensions/shortcuts) repassado pelo service worker.
+  chrome.runtime.onMessage.addListener((msg: unknown, sender) => {
+    if (sender.id === chrome.runtime.id && (msg as { videle?: string })?.videle === 'sync') syncAd();
+  });
+  void chrome.commands.getAll().then((cmds) => {
+    const c = cmds.find((x) => x.name === 'sincronizar-audiodescricao');
+    $('sync-shortcut').textContent = c?.shortcut || 'nenhum definido';
+    if (c?.shortcut) $('ad-sync').setAttribute('aria-keyshortcuts', c.shortcut.replace(/\s/g, ''));
+    else $('ad-sync').removeAttribute('aria-keyshortcuts');
+  });
   $('stop-voice').addEventListener('click', stopVoice);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !consentDialog.open) stopVoice();
@@ -790,6 +890,26 @@ async function init() {
   });
 
   $('chat-form').addEventListener('submit', (e) => void askChat(e as SubmitEvent));
+  $('chat-cancel').addEventListener('click', () => chatController?.abort());
+  $('chat-window').addEventListener('change', updateFocusLabel);
+  $('chat-focus-clear').addEventListener('click', () => {
+    $<HTMLSelectElement>('chat-window').value = '0';
+    updateFocusLabel();
+    announcer.say('A próxima pergunta usará a sessão inteira.');
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-quick]').forEach((b) =>
+    b.addEventListener('click', () => {
+      $<HTMLTextAreaElement>('chat-input').value = b.dataset.quick!;
+      $<HTMLFormElement>('chat-form').requestSubmit();
+    }),
+  );
+  document.querySelector<HTMLButtonElement>('[data-quick-term]')!.addEventListener('click', () => {
+    const input = $<HTMLTextAreaElement>('chat-input');
+    input.value = 'Defina o termo: ';
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    announcer.say('Escreva o termo depois de "Defina o termo" e envie.');
+  });
   $('chat-clear').addEventListener('click', () => {
     if (session) session.chat = [];
     renderChat();

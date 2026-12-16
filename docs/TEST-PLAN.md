@@ -20,6 +20,9 @@ severidade, status, responsável e data. Nada é marcado como aprovado sem execu
 | announcer.test | Limite de anúncios e foco preservado |
 | storage.test | Sessão temporária sem histórico (VID-036), salvar explícito e reabrir (VID-037), preferências separadas (VID-038), apagar uma/todas (VID-039), chave só na memória por padrão (VID-040), lembrar/remover (VID-041), migração da 0.2 |
 
+| scheduler.test (sincronizar) | Sincronizar cancela fala obsoleta, marca anteriores como vencidas, prepara a próxima, libera descrições ao voltar, não liga a AD desligada (VID-025) |
+| formats.test (contexto do trecho) | Pausar e perguntar envia só o trecho, com capítulo e tempo; avisa sem dados ou fora da cobertura (VID-028) |
+
 Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` com todos os testes passando, `npm run build` ok.
 
 ## Ponta a ponta no Chrome (Playwright, extensão carregada) — executado em 16/12/2026
@@ -28,6 +31,11 @@ Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` c
 - Runtime Phonon (WASM) iniciou dentro da extensão sob a CSP e leu os arquivos por `blob:` (recusou o tokenizer falso com erro do próprio runtime, como esperado).
 - Fluxo de análise com Gemini simulado: recusar consentimento ⇒ 0 requisições; aceitar ⇒ 1 requisição com chave no cabeçalho e não na URL; transcrição, descritiva e índice renderizados; abas por setas; exportação HTML gerada.
 
+- Sincronizar e pausar e perguntar no Chrome (16/12/2026, vídeo local de teste e Gemini simulado): atalho registrado
+  como `Alt+Shift+S`; sincronizar em 12 s anuncia a próxima descrição (16 s) e 2 vencidas, sem ligar a AD; o comando
+  global gera o mesmo resultado; pausar e perguntar pausou o vídeo, abriu o Chat com foco na pergunta, o consentimento
+  mostrou o trecho, o contexto enviado tinha "Trecho em foco"; o vídeo seguiu pausado após a resposta; mudar o ponto
+  atualizou o trecho; "Retomar vídeo" voltou a tocar; nenhum erro no console.
 - Phonon real no Chrome (16/12/2026, `dist/` carregado como extensão): 4 vozes listadas; carregamento ~0,5 s, primeira fala
   ~1 s após o clique, 24 kHz; Parar interrompe sem novos trechos; trocar de motor descarrega; nenhuma requisição externa,
   nenhum erro de CSP/worker/WASM. Amostras WAV das 4 vozes geradas para escuta.

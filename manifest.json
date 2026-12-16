@@ -16,6 +16,10 @@
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+V" },
       "description": "Abrir o painel do Videle"
+    },
+    "sincronizar-audiodescricao": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Sincronizar a audiodescrição com o vídeo"
     }
   },
   "content_security_policy": {

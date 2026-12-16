@@ -129,8 +129,19 @@ Fluxo com arquivos do usuário (opção avançada):
 HTML semântico, landmarks, `h1`/`h2`, abas no padrão WAI-ARIA (setas, Home/End), `role=status` com anúncios
 moderados (no máximo 1 a cada 2 s para progresso), foco nunca movido por atualizações, `<dialog>` com retorno de foco,
 botões com estado (`aria-pressed`, `aria-disabled` + texto), `prefers-reduced-motion`, sem cor como único sinal.
-Atalhos: `Alt+Shift+V` abre o painel (alterável em chrome://extensions/shortcuts); menu de contexto da página
-"Abrir o Videle"; dentro do painel `Esc` para a voz.
+Atalhos (alteráveis em chrome://extensions/shortcuts): `Alt+Shift+V` abre o painel; `Alt+Shift+S` sincroniza a
+audiodescrição com o vídeo, também com o foco na página. Menu de contexto da página "Abrir o Videle". Dentro do painel,
+`Esc` para a voz.
+
+Sincronizar (VID-025): lê o tempo atual do player (último estado + tempo decorrido, se tocando), cancela a fala e a fila
+(nova geração), marca como vencidas as descrições que começaram mais de 300 ms antes, prepara as próximas e anuncia o
+resultado (ponto, próxima descrição, quantas ficaram para trás, ou: sem vídeo conectado, sem audiodescrição, tempo
+indisponível). Não liga a audiodescrição automática se estiver desligada; não move o foco.
+
+Pausar e perguntar (VID-028 a 030): pausa o player, cancela a fala, guarda o tempo, abre o Chat com o foco na pergunta
+e mostra o trecho que será enviado (janela configurável). O contexto enviado é só o trecho (`buildFocusedContext`).
+Se a pessoa mudar o ponto com o vídeo pausado, o trecho acompanha e é anunciado. "Cancelar pergunta" aborta a chamada
+sem mexer no vídeo. "Retomar vídeo" é a única forma de o Videle voltar a tocar o vídeo depois de uma pergunta.
 
 ## 10. Segurança e privacidade
 
@@ -158,6 +169,8 @@ Atalhos: `Alt+Shift+V` abre o painel (alterável em chrome://extensions/shortcut
 | VID-006, 017, 018 | `src/providers/analysis-schema.ts`, `src/providers/prompts.ts` |
 | VID-007 | `src/speech/chrome-tts.ts`, `gemini-tts.ts`, `src/phonon/engine.ts`, `catalog.ts`; `refreshVoices()` |
 | VID-008, 009, 019, 023 | `src/speech/scheduler.ts`, `src/speech/audio-player.ts`; `stopVoice()`, `toggleAd()` |
+| VID-025, 026 | `DescriptionScheduler.resync()`; `syncAd()` em `main.ts`; comando `sincronizar-audiodescricao` em `manifest.json` e `service-worker.ts` |
+| VID-028, 029, 030 | `buildFocusedContext()` em `src/session/chat-context.ts`; `pauseAndAsk()`, `resumeVideo()`, ações `data-quick` em `main.ts`/`index.html` |
 | VID-010 | `src/session/chat-context.ts`; `askChat()` em `main.ts` |
 | VID-011 | `src/export/formats.ts`; `exportAs()` |
 | VID-012, 022, 036–041 | `src/session/storage.ts`; `refreshSavedState()`, `refreshKeyState()` |
@@ -198,12 +211,12 @@ na primeira versão). Nenhum item "Proposto" deve ser descrito como existente em
 | VID-022 | Riscos da chave informados; remover chave sem apagar resultados | Implementado |
 | VID-023 | Sem áudio intrusivo; parar imediato | Implementado |
 | VID-024 | Teste manual NVDA + Chrome aprovado | Pendente (bloqueia publicação) |
-| VID-025 | Botão "Sincronizar audiodescrição com o vídeo" | Proposto; decisão pendente sobre a 1ª versão |
-| VID-026 | Atalho de sincronização configurável | Proposto; decisão pendente |
+| VID-025 | Botão "Sincronizar audiodescrição com o vídeo" | Implementado (testes unitários e e2e), NVDA pendente |
+| VID-026 | Atalho de sincronização configurável | Implementado: `Alt+Shift+S` via `chrome.commands`, alterável em chrome://extensions/shortcuts; conflito com JAWS/NVDA a verificar |
 | VID-027 | Recuperar falha de voz remota (tentar de novo, voz local, texto) | Parcial: erro anunciado; sem retry nem troca guiada |
-| VID-028 | Pausar e perguntar sobre o trecho, com contexto delimitado | Parcial: chat existe, sem fluxo por trecho |
-| VID-029 | Retomar aula só por comando | Parcial: chat nunca retoma o vídeo; sem botão dedicado |
-| VID-030 | Ações rápidas de aprofundamento | Proposto |
+| VID-028 | Pausar e perguntar sobre o trecho, com contexto delimitado | Implementado (janela de 30 s, 1 ou 2 min, ou sessão inteira; consentimento mostra o trecho); Gemini real pendente |
+| VID-029 | Retomar aula só por comando | Implementado: botão "Retomar vídeo"; nenhuma retomada automática |
+| VID-030 | Ações rápidas de aprofundamento | Implementado: explique melhor, de outra forma, exemplo, resumo, definir termo (comparar trechos fica para P2) |
 | VID-031 | Avaliar transcrição e AD por trecho | Proposto |
 | VID-032 | Corrigir conteúdo preservando o original | Proposto |
 | VID-033 | Avaliar resposta do chat | Proposto |
@@ -235,7 +248,7 @@ Cada linha precisa de data, plataforma e método de teste em `TEST-PLAN.md` ante
 | Condição | Hoje | Alvo (VID-027, VID-034) |
 |---|---|---|
 | Sem internet / timeout na análise ou chat | Erro classificado e anunciado; resultados anteriores mantidos; botão Parar cancela | Indicar conectividade e oferecer tentar de novo |
-| Gemini TTS falha | Fala falha com mensagem; a fila não finge que a descrição foi ouvida | Oferecer repetir, trocar para Chrome TTS/Phonon ou ler o texto |
+| Gemini TTS falha | Fala falha com mensagem; a fila não finge que a descrição foi ouvida; "Sincronizar" realinha depois | Oferecer repetir, trocar para Chrome TTS/Phonon ou ler o texto |
 | Seek durante fala | Fala cancelada, fila invalidada | Igual, mais anúncio do novo ponto |
 | Aba desconectou | Anuncia, para a AD, oferece reconectar | Igual |
 | Vídeo pausado | "Descrever agora" fala sem retomar o vídeo | Igual |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { descriptive, paragraphs, revised, toHtml, toMarkdown, toTxt, toVtt } from '../../src/export/formats';
-import { buildChatContext, extractTimestampRefs } from '../../src/session/chat-context';
+import { buildChatContext, buildFocusedContext, extractTimestampRefs } from '../../src/session/chat-context';
 import { cuesToSegments } from '../../src/session/captions';
 import type { VideoSession } from '../../src/shared/types';
 
@@ -55,5 +55,23 @@ describe('exportação e leitura', () => {
       { startMs: 0, endMs: 1000, text: 'início' },
     ]);
     expect(segs.map((s) => s.text)).toEqual(['início', 'olá']);
+  });
+});
+
+describe('contexto do pausar e perguntar (VID-028)', () => {
+  it('envia só o trecho em torno do ponto, com o capítulo e o tempo atual', () => {
+    const ctx = buildFocusedContext(session, 3000, 5000);
+    expect(ctx).toContain('Trecho em foco: 00:00 a 00:08');
+    expect(ctx).toContain('Tempo atual do vídeo: 00:03');
+    expect(ctx).toContain('Capítulo atual: [00:00] Abertura');
+    expect(ctx).toContain('Vamos começar.');
+    expect(ctx).not.toContain('Depois da pausa.');
+    expect(ctx.length).toBeLessThan(buildChatContext(session).length);
+  });
+
+  it('avisa quando não há dados no trecho ou ele está fora da cobertura', () => {
+    const ctx = buildFocusedContext({ ...session, coverage: { ...session.coverage!, analyzedToMs: 10_000 } }, 45_000, 5000);
+    expect(ctx).toContain('fora do trecho analisado');
+    expect(ctx).toContain('(nenhum dado neste trecho)');
   });
 });

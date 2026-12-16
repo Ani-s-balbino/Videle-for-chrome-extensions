@@ -24,6 +24,11 @@ function setup() {
 chrome.runtime.onInstalled.addListener(setup);
 chrome.runtime.onStartup.addListener(setup);
 
+// Atalho global de sincronização (VID-026): repassa ao painel aberto. Sem painel, não há o que sincronizar.
+chrome.commands.onCommand.addListener((command) => {
+  if (command === 'sincronizar-audiodescricao') chrome.runtime.sendMessage({ videle: 'sync' }).catch(() => undefined);
+});
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== MENU_ID) return;
   // sidePanel.open precisa ser chamado direto no gesto do usuário, sem await antes.
