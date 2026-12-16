@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Videle</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip" href="#tabs">Ir para os resultados</a>
+  <header class="top">
+    <h1>Videle</h1>
+    <p id="status" role="status" aria-live="polite" aria-atomic="true" class="status">Nenhum vídeo conectado.</p>
+    <button type="button" id="stop-voice" class="danger" aria-keyshortcuts="Escape">Parar voz</button>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-video" class="card">
+      <h2 id="h-video">Vídeo</h2>
+      <p id="video-info">Abra uma página com vídeo e conecte o Videle a ela.</p>
+      <div class="row">
+        <button type="button" id="connect">Conectar ao vídeo desta aba</button>
+      </div>
+      <div id="video-choice" hidden>
+        <label for="video-select">Esta página tem mais de um vídeo. Escolha qual analisar:</label>
+        <select id="video-select"></select>
+      </div>
+      <p id="player-time" class="muted"></p>
+    </section>
+
+    <section aria-labelledby="h-analysis" class="card">
+      <h2 id="h-analysis">Análise</h2>
+      <fieldset>
+        <legend>Fonte do conteúdo</legend>
+        <div><input type="radio" name="source" id="src-youtube" value="youtube" /> <label for="src-youtube">Vídeo público do YouTube (enviado ao Gemini pelo endereço)</label></div>
+        <div><input type="radio" name="source" id="src-file" value="file" /> <label for="src-file">Arquivo de vídeo do meu computador (enviado ao Gemini)</label></div>
+        <div><input type="radio" name="source" id="src-captions" value="captions" /> <label for="src-captions">Somente legendas da página (local, sem audiodescrição)</label></div>
+      </fieldset>
+      <div id="file-row" hidden>
+        <label for="file-input">Arquivo de vídeo</label>
+        <input type="file" id="file-input" accept="video/*" />
+      </div>
+      <p id="source-help" class="muted"></p>
+      <div class="row">
+        <button type="button" id="analyze">Analisar vídeo</button>
+        <button type="button" id="cancel-analysis" hidden>Cancelar análise</button>
+      </div>
+      <p id="coverage" class="muted"></p>
+    </section>
+
+    <section aria-labelledby="h-ad" class="card">
+      <h2 id="h-ad">Audiodescrição falada</h2>
+      <label for="sync-mode">Modo</label>
+      <select id="sync-mode">
+        <option value="pause">Pausar o vídeo e descrever</option>
+        <option value="on-demand">Somente sob demanda</option>
+      </select>
+      <div class="row">
+        <button type="button" id="ad-toggle" aria-pressed="false">Iniciar audiodescrição</button>
+        <button type="button" id="ad-now">Descrever agora</button>
+        <button type="button" id="ad-repeat">Repetir última</button>
+      </div>
+      <p id="now-speaking" class="muted"></p>
+    </section>
+
+    <section id="tabs" aria-label="Resultados" class="card" tabindex="-1">
+      <div role="tablist" aria-label="Resultados" class="tablist">
+        <button role="tab" id="tab-transcript" aria-controls="panel-transcript" aria-selected="true">Transcrição</button>
+        <button role="tab" id="tab-description" aria-controls="panel-description" aria-selected="false" tabindex="-1">Audiodescrição</button>
+        <button role="tab" id="tab-descriptive" aria-controls="panel-descriptive" aria-selected="false" tabindex="-1">Descritiva</button>
+        <button role="tab" id="tab-index" aria-controls="panel-index" aria-selected="false" tabindex="-1">Índice</button>
+        <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">Chat</button>
+        <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</button>
+      </div>
+
+      <div role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" tabindex="0">
+        <div class="row">
+          <label for="transcript-view">Exibir</label>
+          <select id="transcript-view">
+            <option value="clean">Texto corrido (revisado)</option>
+            <option value="timed">Com tempos (revisado)</option>
+            <option value="faithful">Transcrição fiel, com tempos</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="search">Buscar na transcrição</label>
+          <input type="search" id="search" />
+        </div>
+        <p id="search-count" class="muted" aria-live="polite"></p>
+        <div id="transcript" class="results"><p class="muted">Ainda não há transcrição.</p></div>
+      </div>
+
+      <div role="tabpanel" id="panel-description" aria-labelledby="tab-description" tabindex="0" hidden>
+        <ol id="descriptions" class="results"></ol>
+      </div>
+
+      <div role="tabpanel" id="panel-descriptive" aria-labelledby="tab-descriptive" tabindex="0" hidden>
+        <p class="muted">Fala, sons, textos na tela e audiodescrição em ordem de tempo.</p>
+        <ol id="descriptive" class="results"></ol>
+      </div>
+
+      <div role="tabpanel" id="panel-index" aria-labelledby="tab-index" tabindex="0" hidden>
+        <p id="summary"></p>
+        <ol id="chapters" class="results"></ol>
+      </div>
+
+      <div role="tabpanel" id="panel-chat" aria-labelledby="tab-chat" tabindex="0" hidden>
+        <ol id="chat-log" class="chat" aria-label="Conversa"></ol>
+        <form id="chat-form">
+          <label for="chat-input">Pergunta sobre o vídeo</label>
+          <textarea id="chat-input" rows="3"></textarea>
+          <div class="row">
+            <button type="submit" id="chat-send">Perguntar</button>
+            <button type="button" id="chat-clear">Limpar conversa</button>
+          </div>
+        </form>
+      </div>
+
+      <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden>
+        <h3>Chave do Gemini</h3>
+        <p class="warn">A chave fica guardada neste navegador e <strong>não é protegida</strong>: quem tiver acesso a este computador pode lê-la. Use uma chave própria, dedicada ao Videle, com cota limitada. O nível gratuito do Gemini pode usar o conteúdo enviado para melhorar produtos do Google.</p>
+        <label for="api-key">Chave da API</label>
+        <input type="password" id="api-key" autocomplete="off" spellcheck="false" />
+        <div class="row">
+          <button type="button" id="save-key">Salvar chave</button>
+          <button type="button" id="remove-key">Remover chave</button>
+        </div>
+        <p id="key-state" class="muted"></p>
+
+        <h3>Modelos</h3>
+        <label for="analysis-model">Modelo de análise</label>
+        <input type="text" id="analysis-model" spellcheck="false" />
+        <label for="tts-model">Modelo de voz Gemini</label>
+        <input type="text" id="tts-model" spellcheck="false" />
+
+        <h3>Voz</h3>
+        <label for="engine">Motor de voz</label>
+        <select id="engine">
+          <option value="chrome">Vozes do sistema (local)</option>
+          <option value="gemini">Gemini TTS (remoto)</option>
+          <option value="phonon">Phonon (local, no seu computador)</option>
+        </select>
+        <label for="voice">Voz</label>
+        <select id="voice"></select>
+        <p id="voice-note" class="muted"></p>
+        <label for="rate">Velocidade</label>
+        <input type="range" id="rate" min="0.5" max="2" step="0.1" />
+        <label for="volume">Volume da voz</label>
+        <input type="range" id="volume" min="0" max="1" step="0.05" />
+        <label for="lang">Idioma das descrições</label>
+        <select id="lang">
+          <option value="pt-BR">Português (Brasil)</option>
+          <option value="pt-PT">Português (Portugal)</option>
+          <option value="en-US">Inglês</option>
+          <option value="es-ES">Espanhol</option>
+        </select>
+        <div class="row">
+          <button type="button" id="test-voice">Testar voz</button>
+        </div>
+
+        <section aria-labelledby="h-phonon" class="sub">
+          <h3 id="h-phonon">Phonon local</h3>
+          <p>O Phonon gera a voz no seu computador. Nada é enviado à internet. O Videle não distribui modelos nem vozes: você escolhe arquivos que obteve por conta própria e é responsável pelas licenças (o modelo Phonon 40m é CC BY-NC 4.0, uso não comercial) e pela autorização de uso da voz.</p>
+          <p>Status: <strong id="phonon-status">não configurado</strong></p>
+          <p id="phonon-message" class="muted"></p>
+          <dl class="kv">
+            <dt>Modelo-base</dt><dd id="phonon-model">nenhuma pasta escolhida</dd>
+            <dt>Voz</dt><dd id="phonon-voice">nenhum arquivo escolhido</dd>
+          </dl>
+          <div class="row">
+            <button type="button" id="phonon-pick-model">Escolher pasta do modelo</button>
+            <button type="button" id="phonon-pick-voice">Escolher arquivo de voz</button>
+          </div>
+          <div class="row">
+            <button type="button" id="phonon-activate">Validar e carregar</button>
+            <button type="button" id="phonon-test">Testar voz Phonon</button>
+            <button type="button" id="phonon-cancel" hidden>Cancelar teste</button>
+            <button type="button" id="phonon-forget">Esquecer configuração do Phonon</button>
+          </div>
+          <input type="file" id="phonon-model-input" webkitdirectory multiple hidden />
+          <input type="file" id="phonon-voice-input" accept=".safetensors" hidden />
+        </section>
+
+        <h3>Exportar</h3>
+        <div class="row wrap">
+          <button type="button" data-export="txt">Transcrição (TXT)</button>
+          <button type="button" data-export="txt-times">Transcrição com tempos (TXT)</button>
+          <button type="button" data-export="md">Tudo (Markdown)</button>
+          <button type="button" data-export="html">Tudo (HTML acessível)</button>
+          <button type="button" data-export="vtt-speech">Legendas (VTT)</button>
+          <button type="button" data-export="vtt-description">Audiodescrição (VTT)</button>
+          <button type="button" data-export="json">Dados (JSON)</button>
+        </div>
+
+        <h3>Privacidade e dados</h3>
+        <div>
+          <input type="checkbox" id="keep-session" /> <label for="keep-session">Manter a sessão depois de fechar o navegador</label>
+        </div>
+        <div class="row wrap">
+          <button type="button" id="clear-session">Apagar sessão atual</button>
+          <button type="button" id="clear-all" class="danger">Apagar todos os dados do Videle</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p id="provider-note">Nenhum dado é enviado sem a sua autorização.</p>
+  </footer>
+
+  <dialog id="consent" aria-labelledby="consent-title" aria-describedby="consent-body">
+    <h2 id="consent-title">Autorizar envio</h2>
+    <div id="consent-body"></div>
+    <div class="row">
+      <button type="button" id="consent-yes">Autorizar esta vez</button>
+      <button type="button" id="consent-no">Cancelar</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

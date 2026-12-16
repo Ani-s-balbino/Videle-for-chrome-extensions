@@ -1,0 +1,775 @@
+/**
+ * Controlador do painel lateral: conexão com a aba, consentimento, análise, resultados,
+ * voz e exportação. Estado da sessão persistido para sobreviver a recargas (VID-020).
+ */
+import {
+  descriptive,
+  revised,
+  safeFileName,
+  toHtml,
+  toJson,
+  toMarkdown,
+  toTxt,
+  toVtt,
+} from '../export/formats';
+import { PhononEngine } from '../phonon/engine';
+import { AnalysisValidationError, extractJson, validateAnalysis } from '../providers/analysis-schema';
+import { ANALYSIS_TIMEOUT_MS, CHAT_TIMEOUT_MS, INLINE_LIMIT_BYTES } from '../providers/config';
+import {
+  analyzeVideo,
+  chat as geminiChat,
+  GeminiError,
+  uploadFile,
+  type ConsentToken,
+  type VideoInput,
+} from '../providers/gemini';
+import { analysisInstruction, chatInstruction } from '../providers/prompts';
+import { cuesToSegments } from '../session/captions';
+import { buildChatContext, extractTimestampRefs } from '../session/chat-context';
+import {
+  clearEverything,
+  clearSession,
+  getApiKey,
+  loadPrefs,
+  loadSession,
+  looksLikeApiKey,
+  removeApiKey,
+  savePrefs,
+  saveSession,
+  setApiKey,
+} from '../session/storage';
+import { PORT_NAME, parseTabToPanel, youtubeVideoId, type PlayerState, type VideoInfo } from '../shared/messages';
+import { formatMs, spokenTime } from '../shared/time';
+import { newId, type EngineId, type Preferences, type Segment, type VideoSession } from '../shared/types';
+import { ChromeTtsEngine } from '../speech/chrome-tts';
+import { isAbort, type SpeechEngine } from '../speech/engine';
+import { GeminiTtsEngine } from '../speech/gemini-tts';
+import { DescriptionScheduler } from '../speech/scheduler';
+import { Announcer } from './announcer';
+import { askConsent } from './consent';
+import { PhononSettings } from './phonon-ui';
+import { renderChapters, renderSegmentList, renderTranscript, seekButton } from './render';
+import { initTabs } from './tabs';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const announcer = new Announcer($('status'));
+const consentDialog = $<HTMLDialogElement>('consent');
+
+let prefs: Preferences;
+let session: VideoSession | null = null;
+let port: chrome.runtime.Port | null = null;
+let pageUrl = '';
+let pageTitle = '';
+let videos: VideoInfo[] = [];
+let player: PlayerState | null = null;
+let analysisController: AbortController | null = null;
+let chatController: AbortController | null = null;
+const consents: Partial<Record<ConsentToken['purpose'], ConsentToken>> = {};
+
+// ---------- Voz ----------
+const chromeEngine = new ChromeTtsEngine();
+const phononEngine = new PhononEngine();
+const geminiEngine = new GeminiTtsEngine(getApiKey, () => prefs.ttsModel, () => (consents.tts as ConsentToken & { purpose: 'tts' }) ?? null);
+const engines: Record<EngineId, SpeechEngine> = { chrome: chromeEngine, gemini: geminiEngine, phonon: phononEngine };
+
+const scheduler = new DescriptionScheduler({
+  speak: (text, signal) => engines[prefs.voice.engine].speak(text, prefs.voice, signal),
+  pauseVideo: () => send({ kind: 'pause' }),
+  playVideo: () => send({ kind: 'play' }),
+  now: () => performance.now(),
+  onSpeaking: (seg) => {
+    $('now-speaking').textContent = seg ? `Descrevendo ${formatMs(seg.startMs)}: ${seg.text}` : '';
+    document.querySelectorAll('.speaking').forEach((el) => el.classList.remove('speaking'));
+    if (seg) document.querySelector(`[data-segment="${seg.id}"]`)?.classList.add('speaking');
+  },
+  onError: (e) => announcer.say(`A voz falhou: ${(e as Error).message}. A audiodescrição continua disponível em texto.`),
+});
+
+/** Antes de falar com motor remoto, garantir consentimento próprio (RN-001). */
+async function ensureVoiceReady(): Promise<boolean> {
+  const engine = prefs.voice.engine;
+  if (engine === 'gemini' && !consents.tts) {
+    if (!(await getApiKey())) {
+      announcer.say('Cadastre a chave do Gemini nas Configurações para usar a voz do Gemini.');
+      return false;
+    }
+    const ok = await askConsent(consentDialog, {
+      title: 'Usar a voz do Gemini?',
+      data: 'O texto de cada audiodescrição que for falada.',
+      recipient: 'Google — Gemini API (TTS)',
+      purpose: 'Gerar a voz da audiodescrição.',
+    });
+    if (!ok) {
+      announcer.say('Voz do Gemini não autorizada. Escolha a voz do sistema ou o Phonon nas Configurações.');
+      return false;
+    }
+    consents.tts = { purpose: 'tts', grantedAt: Date.now() };
+  }
+  if (engine === 'phonon' && !phononEngine.ready) {
+    announcer.say('O Phonon ainda não está carregado. Abra Configurações, Phonon local, e use Validar e carregar.');
+    return false;
+  }
+  return true;
+}
+
+// ---------- Conexão com a aba ----------
+function send(msg: Parameters<chrome.runtime.Port['postMessage']>[0]) {
+  try {
+    port?.postMessage(msg);
+  } catch {
+    onDisconnected();
+  }
+}
+
+async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tab;
+}
+
+async function connect() {
+  const tab = await activeTab();
+  if (!tab?.id) return announcer.say('Não encontrei a aba ativa.');
+  if (!tab.url || !/^https?:/.test(tab.url)) {
+    return announcer.say('Não consigo acessar esta aba. Abra uma página da web com vídeo, clique no ícone do Videle nela e tente de novo.');
+  }
+  const origin = `${new URL(tab.url).origin}/*`;
+  const granted = (await chrome.permissions.contains({ origins: [origin] })) || (await chrome.permissions.request({ origins: [origin] }));
+  if (!granted) return announcer.say('Permissão negada para este site. Nada foi lido da página.');
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['video-bridge.js'] });
+  } catch {
+    return announcer.say('O navegador não permitiu acessar esta página.');
+  }
+  port?.disconnect();
+  port = chrome.tabs.connect(tab.id, { name: PORT_NAME });
+  port.onMessage.addListener(onTabMessage);
+  port.onDisconnect.addListener(onDisconnected);
+  announcer.say('Conectado. Procurando vídeos na página.');
+}
+
+function onDisconnected() {
+  port = null;
+  player = null;
+  scheduler.stop();
+  updateAdButton();
+  $('player-time').textContent = '';
+  announcer.say('A conexão com o vídeo foi perdida (a página mudou ou foi fechada). Use Conectar ao vídeo desta aba novamente.');
+}
+
+function onTabMessage(raw: unknown) {
+  const msg = parseTabToPanel(raw);
+  if (!msg) return;
+  switch (msg.kind) {
+    case 'videos': {
+      const changedPage = pageUrl && pageUrl !== msg.pageUrl;
+      pageUrl = msg.pageUrl;
+      pageTitle = msg.pageTitle;
+      videos = msg.list;
+      if (changedPage) scheduler.stop();
+      renderVideos();
+      updateSourceHelp();
+      break;
+    }
+    case 'state': {
+      const first = !player;
+      player = msg.state;
+      scheduler.onState(msg.state);
+      $('player-time').textContent = `${msg.state.paused ? 'Pausado' : 'Reproduzindo'} em ${formatMs(msg.state.currentMs)} de ${formatMs(msg.state.durationMs)}.`;
+      if (first) updateVideoInfo();
+      break;
+    }
+    case 'tracks':
+      buildCaptionSession(msg.cues, msg.language);
+      break;
+    case 'error': {
+      const text = {
+        'no-video': 'Não encontrei nenhum vídeo nesta página. Se o vídeo estiver dentro de outro quadro ou protegido, o Videle não consegue acessá-lo.',
+        'not-selected': 'Escolha um vídeo primeiro.',
+        'play-blocked': 'O site não permitiu retomar o vídeo automaticamente. Use o player para continuar.',
+        'no-tracks': 'Este vídeo não oferece legendas acessíveis à extensão.',
+      }[msg.code];
+      announcer.say(text);
+    }
+  }
+}
+
+function renderVideos() {
+  const choice = $('video-choice');
+  const select = $<HTMLSelectElement>('video-select');
+  if (videos.length > 1) {
+    select.replaceChildren(
+      ...videos.map((v) => {
+        const o = document.createElement('option');
+        o.value = String(v.index);
+        o.textContent = `${v.title}${v.durationMs ? ` (${formatMs(v.durationMs)})` : ''}${v.visible ? '' : ' — oculto'}`;
+        return o;
+      }),
+    );
+    choice.hidden = false;
+    announcer.say(`Encontrei ${videos.length} vídeos. Escolha qual analisar.`);
+    send({ kind: 'select', videoIndex: Number(select.value) });
+  } else {
+    choice.hidden = true;
+    if (videos.length === 1) announcer.say(`Vídeo encontrado: ${videos[0].title}.`);
+  }
+  updateVideoInfo();
+}
+
+function selectedVideo(): VideoInfo | undefined {
+  if (videos.length <= 1) return videos[0];
+  return videos[Number($<HTMLSelectElement>('video-select').value)];
+}
+
+function updateVideoInfo() {
+  const v = selectedVideo();
+  const dur = player?.durationMs || v?.durationMs || 0;
+  $('video-info').textContent = v
+    ? `${v.title}${dur ? `. Duração ${spokenTime(dur)}` : ''}. ${youtubeVideoId(pageUrl) ? 'Vídeo do YouTube.' : 'Vídeo HTML5.'}${v.hasTextTracks ? ' Tem legendas.' : ''}`
+    : 'Nenhum vídeo conectado.';
+}
+
+// ---------- Fonte e análise ----------
+function source(): 'youtube' | 'file' | 'captions' {
+  return (document.querySelector<HTMLInputElement>('input[name=source]:checked')?.value as never) ?? 'youtube';
+}
+
+function updateSourceHelp() {
+  const yt = youtubeVideoId(pageUrl);
+  const s = source();
+  $('file-row').hidden = s !== 'file';
+  const help = $('source-help');
+  if (s === 'youtube') help.textContent = yt ? 'O endereço público do vídeo será enviado ao Gemini, que acessa o vídeo diretamente. Vídeos privados ou não listados podem falhar.' : 'A aba conectada não é um vídeo do YouTube. Escolha outra fonte.';
+  else if (s === 'file') help.textContent = `O arquivo será enviado ao Gemini. Arquivos acima de 20 MB são enviados pela File API do Google.`;
+  else help.textContent = 'Usa só as legendas que a página oferece. Nada é enviado; não há audiodescrição nesta opção.';
+}
+
+async function requireKey(): Promise<string | null> {
+  const key = await getApiKey();
+  if (!key) {
+    selectTab('tab-settings');
+    announcer.say('Cadastre sua chave do Gemini em Configurações antes de analisar.');
+  }
+  return key;
+}
+
+function setAnalyzing(on: boolean) {
+  $('cancel-analysis').hidden = !on;
+  $<HTMLButtonElement>('analyze').setAttribute('aria-disabled', String(on));
+}
+
+async function analyze() {
+  if (analysisController) return announcer.say('Uma análise já está em andamento.');
+  const s = source();
+  if (s === 'captions') {
+    if (!port) return announcer.say('Conecte o Videle ao vídeo da aba primeiro.');
+    announcer.say('Lendo legendas da página.');
+    return send({ kind: 'readTracks' });
+  }
+
+  let input: VideoInput;
+  let describeData: string;
+  let file: File | undefined;
+  const title =
+    s === 'file' ? ($<HTMLInputElement>('file-input').files?.[0]?.name ?? '').replace(/\.[^.]+$/, '') : selectedVideo()?.title || pageTitle;
+  if (s === 'youtube') {
+    const id = youtubeVideoId(pageUrl);
+    if (!id) return announcer.say('A aba conectada não é um vídeo público do YouTube. Conecte o Videle a um vídeo do YouTube ou escolha outra fonte.');
+    input = { kind: 'youtube', url: `https://www.youtube.com/watch?v=${id}` };
+    describeData = `O endereço do vídeo do YouTube (${input.url}). O Gemini acessa o vídeo completo: imagem e áudio.`;
+  } else {
+    file = $<HTMLInputElement>('file-input').files?.[0];
+    if (!file) return announcer.say('Escolha um arquivo de vídeo primeiro.');
+    input = { kind: 'inline', mimeType: file.type || 'video/mp4', base64: '' };
+    describeData = `O arquivo "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB), com imagem e áudio.`;
+  }
+
+  const apiKey = await requireKey();
+  if (!apiKey) return;
+  const ok = await askConsent(consentDialog, {
+    title: 'Enviar o vídeo para análise?',
+    data: describeData,
+    recipient: `Google — Gemini API, modelo ${prefs.analysisModel}`,
+    purpose: 'Gerar transcrição, descrição de sons, audiodescrição e índice deste vídeo.',
+    extra: 'A IA pode errar; trechos incertos serão marcados.',
+  });
+  if (!ok) return announcer.say('Análise cancelada. Nada foi enviado.');
+  const consent = { purpose: 'analysis' as const, grantedAt: Date.now() };
+
+  const controller = new AbortController();
+  analysisController = controller;
+  setAnalyzing(true);
+  const durationMs = player?.durationMs || selectedVideo()?.durationMs || 0;
+  const opts = { apiKey, signal: controller.signal, timeoutMs: ANALYSIS_TIMEOUT_MS };
+  try {
+    if (file) {
+      if (file.size <= INLINE_LIMIT_BYTES) {
+        announcer.say('Preparando o arquivo.');
+        input = { kind: 'inline', mimeType: file.type || 'video/mp4', base64: await blobToBase64(file) };
+      } else {
+        announcer.say('Enviando o arquivo ao Gemini. Isso pode demorar.');
+        const up = await uploadFile(consent, file, file.name, { ...opts, onProgress: (t) => announcer.progress(`Arquivo: ${t}.`) });
+        input = { kind: 'uploaded', uri: up.uri, mimeType: up.mimeType };
+      }
+    }
+    announcer.say('Analisando o vídeo. Isso pode levar alguns minutos; os resultados aparecem quando prontos.');
+    const lang = $<HTMLSelectElement>('lang').value;
+    const text = await analyzeVideo(
+      consent,
+      prefs.analysisModel,
+      input,
+      analysisInstruction(lang),
+      `Analise o vídeo "${title.slice(0, 200)}"${durationMs ? ` (duração ${formatMs(durationMs)})` : ''}.`,
+      opts,
+    );
+    const result = validateAnalysis(extractJson(text), durationMs, s === 'youtube' ? 'Gemini via URL do YouTube' : 'Gemini via arquivo');
+    session = {
+      id: newId('ses'),
+      generation: scheduler.generationId,
+      pageUrl: s === 'youtube' ? pageUrl : '',
+      title: title || 'Vídeo sem título',
+      durationMs,
+      source: s,
+      language: result.language,
+      status: result.rejected ? 'partial' : 'done',
+      createdAt: Date.now(),
+      provider: `Google Gemini (${prefs.analysisModel})`,
+      coverage: result.coverage,
+      segments: result.segments,
+      chapters: result.chapters,
+      summary: result.summary,
+      rejectedItems: result.rejected,
+      chat: [],
+    };
+    await persist();
+    renderAll();
+    const counts = countTypes(session.segments);
+    announcer.say(
+      `Análise concluída: ${plural(counts.speech, 'trecho de fala', 'trechos de fala')}, ${plural(counts.description, 'audiodescrição', 'audiodescrições')}, ${plural(session.chapters.length, 'capítulo', 'capítulos')}.` +
+        (result.rejected ? ` ${result.rejected} itens inválidos foram descartados.` : ''),
+    );
+  } catch (e) {
+    if (e instanceof GeminiError || e instanceof AnalysisValidationError) announcer.say(e.message);
+    else announcer.say('A análise falhou por um erro inesperado. O que já existia foi mantido.');
+  } finally {
+    analysisController = null;
+    setAnalyzing(false);
+  }
+}
+
+function buildCaptionSession(cues: { startMs: number; endMs: number; text: string }[], language: string) {
+  const segments = cuesToSegments(cues);
+  const durationMs = player?.durationMs || selectedVideo()?.durationMs || 0;
+  session = {
+    id: newId('ses'),
+    generation: scheduler.generationId,
+    pageUrl,
+    title: selectedVideo()?.title || pageTitle || 'Vídeo',
+    durationMs,
+    source: 'captions',
+    language: language || 'und',
+    status: 'partial',
+    createdAt: Date.now(),
+    provider: 'Legendas da página (local)',
+    coverage: {
+      analyzedFromMs: segments[0]?.startMs ?? 0,
+      analyzedToMs: segments[segments.length - 1]?.endMs ?? 0,
+      method: 'legendas fornecidas pela página',
+      notes: ['Sem análise visual: não há audiodescrição.', 'Legendas da plataforma podem conter erros.'],
+    },
+    segments,
+    chapters: [],
+    rejectedItems: 0,
+    chat: [],
+  };
+  void persist();
+  renderAll();
+  announcer.say(`Transcrição criada a partir de ${segments.length} legendas. Não há audiodescrição nesta fonte.`);
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function countTypes(segs: Segment[]) {
+  const c = { speech: 0, sound: 0, description: 0, 'onscreen-text': 0 };
+  for (const s of segs) if (!s.revisionOf) c[s.type]++;
+  return c;
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+// ---------- Resultados ----------
+const seek = (ms: number) => {
+  if (!port) return announcer.say('Conecte o Videle ao vídeo para navegar.');
+  send({ kind: 'seek', ms });
+  announcer.say(`Indo para ${spokenTime(ms)}.`);
+};
+
+function renderAll() {
+  renderTranscriptView();
+  renderSegmentList($('descriptions'), session?.segments.filter((s) => s.type === 'description') ?? [], seek, {
+    showType: false,
+    onSpeak: (seg) => void speakOne(seg),
+    empty: session ? 'Nenhuma audiodescrição nesta sessão.' : 'Ainda não há audiodescrição.',
+  });
+  renderSegmentList($('descriptive'), session ? descriptive(session) : [], seek, { showType: true, empty: 'Ainda não há conteúdo.' });
+  renderChapters($('chapters'), session?.chapters ?? [], seek);
+  $('summary').textContent = session?.summary ?? '';
+  const cov = session?.coverage;
+  $('coverage').textContent = cov
+    ? `Analisado de ${formatMs(cov.analyzedFromMs)} a ${formatMs(cov.analyzedToMs)} (${cov.method}).${cov.notes.length ? ` Limitações: ${cov.notes.join('; ')}.` : ''}`
+    : '';
+  $('provider-note').textContent = session ? `Sessão: ${session.provider}.` : 'Nenhum dado é enviado sem a sua autorização.';
+  scheduler.setDescriptions(session?.segments ?? []);
+  renderChat();
+  updateAdButton();
+}
+
+function renderTranscriptView() {
+  const q = $<HTMLInputElement>('search').value.trim();
+  const n = renderTranscript($('transcript'), session, $<HTMLSelectElement>('transcript-view').value as never, q, seek);
+  $('search-count').textContent = q ? `${n} ocorrência${n === 1 ? '' : 's'} de "${q}".` : '';
+}
+
+async function persist() {
+  if (session) await saveSession(session, prefs.keepSession);
+}
+
+// ---------- Audiodescrição ----------
+function updateAdButton() {
+  const b = $('ad-toggle');
+  b.setAttribute('aria-pressed', String(scheduler.active));
+  b.textContent = scheduler.active ? 'Desativar audiodescrição automática' : 'Iniciar audiodescrição';
+}
+
+async function toggleAd() {
+  if (scheduler.active) {
+    scheduler.stop();
+    updateAdButton();
+    return announcer.say('Audiodescrição automática desativada.');
+  }
+  if (!session?.segments.some((s) => s.type === 'description')) return announcer.say('Não há audiodescrição nesta sessão. Analise o vídeo primeiro.');
+  if (!port) return announcer.say('Conecte o Videle ao vídeo para sincronizar a audiodescrição.');
+  if (!(await ensureVoiceReady())) return;
+  const mode = $<HTMLSelectElement>('sync-mode').value as Preferences['voice']['syncMode'];
+  scheduler.start(mode);
+  updateAdButton();
+  announcer.say(mode === 'pause' ? 'Audiodescrição ativada. O vídeo pausará em cada descrição.' : 'Audiodescrição sob demanda ativada. Use Descrever agora.');
+}
+
+async function speakOne(seg: Segment) {
+  if (await ensureVoiceReady()) scheduler.speakSegment(seg);
+}
+
+function stopVoice() {
+  const wasActive = scheduler.active;
+  scheduler.stop();
+  chrome.tts.stop();
+  updateAdButton();
+  announcer.say(wasActive ? 'Voz parada e audiodescrição automática desativada.' : 'Voz parada.');
+}
+
+// ---------- Chat ----------
+function renderChat() {
+  const log = $('chat-log');
+  log.replaceChildren();
+  for (const m of session?.chat ?? []) {
+    const li = document.createElement('li');
+    const who = document.createElement('strong');
+    who.textContent = m.role === 'user' ? 'Você: ' : 'Videle: ';
+    li.append(who, m.text);
+    if (m.timestampRefs.length) {
+      const refs = document.createElement('span');
+      refs.append(' Momentos citados: ');
+      m.timestampRefs.forEach((ms, i) => refs.append(i ? ', ' : '', seekButton(ms, seek)));
+      li.append(refs);
+    }
+    log.append(li);
+  }
+}
+
+async function askChat(e: SubmitEvent) {
+  e.preventDefault();
+  const input = $<HTMLTextAreaElement>('chat-input');
+  const question = input.value.trim();
+  if (!question) return;
+  if (!session) return announcer.say('Analise um vídeo antes de fazer perguntas.');
+  if (chatController) return announcer.say('Aguarde a resposta anterior.');
+  const apiKey = await requireKey();
+  if (!apiKey) return;
+  if (!consents.chat) {
+    const ok = await askConsent(consentDialog, {
+      title: 'Enviar pergunta ao Gemini?',
+      data: 'Sua pergunta e os dados desta sessão (transcrição, audiodescrição, sons, textos na tela e índice). O vídeo não é enviado de novo.',
+      recipient: `Google — Gemini API, modelo ${prefs.analysisModel}`,
+      purpose: 'Responder perguntas sobre este vídeo com referência aos momentos.',
+    });
+    if (!ok) return announcer.say('Pergunta não enviada.');
+    consents.chat = { purpose: 'chat', grantedAt: Date.now() };
+  }
+  session.chat.push({ id: newId('msg'), role: 'user', text: question, timestampRefs: [] });
+  input.value = '';
+  renderChat();
+  announcer.say('Pergunta enviada. Aguardando resposta.');
+  const controller = new AbortController();
+  chatController = controller;
+  try {
+    const history = session.chat.slice(-12).map((m) => ({ role: m.role === 'user' ? ('user' as const) : ('model' as const), text: m.text }));
+    const answer = await geminiChat(
+      consents.chat as ConsentToken & { purpose: 'chat' },
+      prefs.analysisModel,
+      chatInstruction($<HTMLSelectElement>('lang').value),
+      buildChatContext(session),
+      history,
+      { apiKey, signal: controller.signal, timeoutMs: CHAT_TIMEOUT_MS },
+    );
+    const refs = extractTimestampRefs(answer, session.durationMs);
+    session.chat.push({ id: newId('msg'), role: 'assistant', text: answer.trim(), timestampRefs: refs });
+    renderChat();
+    await persist();
+    announcer.say(`Resposta: ${answer.trim()}`);
+  } catch (err) {
+    session.chat.pop();
+    input.value = question;
+    renderChat();
+    announcer.say(err instanceof GeminiError ? err.message : 'Não foi possível obter resposta.');
+  } finally {
+    chatController = null;
+  }
+}
+
+// ---------- Configurações ----------
+let phonon: PhononSettings;
+
+async function refreshVoices() {
+  const sel = $<HTMLSelectElement>('voice');
+  const engine = engines[prefs.voice.engine];
+  const voices = await engine.listVoices().catch(() => []);
+  sel.replaceChildren(
+    ...[{ id: '', label: 'Padrão do motor', lang: '' }, ...voices].map((v) => {
+      const o = document.createElement('option');
+      o.value = v.id;
+      o.textContent = v.label;
+      return o;
+    }),
+  );
+  sel.value = voices.some((v) => v.id === prefs.voice.voiceId) ? prefs.voice.voiceId : '';
+  const note = $('voice-note');
+  if (prefs.voice.engine === 'chrome') {
+    note.textContent = voices.some((v) => v.lang.toLowerCase().startsWith('pt'))
+      ? 'Vozes do sistema; nada sai do computador.'
+      : 'Não há voz em português instalada no sistema. Instale uma voz pt-BR nas configurações de fala do Windows.';
+  } else if (prefs.voice.engine === 'gemini') note.textContent = 'O texto das descrições é enviado ao Google para gerar a voz. Pedirá autorização.';
+  else note.textContent = phononEngine.ready ? 'Phonon carregado; a voz é gerada no computador.' : 'Configure o Phonon local abaixo.';
+}
+
+async function savePrefsFromForm() {
+  prefs.voice.engine = $<HTMLSelectElement>('engine').value as EngineId;
+  prefs.voice.voiceId = $<HTMLSelectElement>('voice').value;
+  prefs.voice.rate = Number($<HTMLInputElement>('rate').value);
+  prefs.voice.volume = Number($<HTMLInputElement>('volume').value);
+  prefs.voice.lang = $<HTMLSelectElement>('lang').value;
+  prefs.voice.syncMode = $<HTMLSelectElement>('sync-mode').value as never;
+  prefs.analysisModel = $<HTMLInputElement>('analysis-model').value.trim() || prefs.analysisModel;
+  prefs.ttsModel = $<HTMLInputElement>('tts-model').value.trim() || prefs.ttsModel;
+  prefs.keepSession = $<HTMLInputElement>('keep-session').checked;
+  prefs.transcriptView = $<HTMLSelectElement>('transcript-view').value as never;
+  await savePrefs(prefs);
+}
+
+function fillForm() {
+  $<HTMLSelectElement>('engine').value = prefs.voice.engine;
+  $<HTMLInputElement>('rate').value = String(prefs.voice.rate);
+  $<HTMLInputElement>('volume').value = String(prefs.voice.volume);
+  $<HTMLSelectElement>('lang').value = prefs.voice.lang;
+  $<HTMLSelectElement>('sync-mode').value = prefs.voice.syncMode;
+  $<HTMLInputElement>('analysis-model').value = prefs.analysisModel;
+  $<HTMLInputElement>('tts-model').value = prefs.ttsModel;
+  $<HTMLInputElement>('keep-session').checked = prefs.keepSession;
+  $<HTMLSelectElement>('transcript-view').value = prefs.transcriptView;
+  $('rate').setAttribute('aria-valuetext', `${prefs.voice.rate} vezes`);
+  $('volume').setAttribute('aria-valuetext', `${Math.round(prefs.voice.volume * 100)} por cento`);
+}
+
+async function refreshKeyState() {
+  const key = await getApiKey();
+  $('key-state').textContent = key ? `Chave salva, terminando em ${key.slice(-4)}.` : 'Nenhuma chave salva.';
+}
+
+async function testVoice() {
+  if (!(await ensureVoiceReady())) return;
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  $('stop-voice').addEventListener('click', stop, { once: true });
+  announcer.say('Testando a voz.');
+  try {
+    await engines[prefs.voice.engine].speak('Esta é a voz do Videle. No slide, um gráfico de barras mostra o crescimento das vendas.', prefs.voice, controller.signal);
+  } catch (e) {
+    if (!isAbort(e)) announcer.say(`A voz falhou: ${(e as Error).message}`);
+  } finally {
+    $('stop-voice').removeEventListener('click', stop);
+  }
+}
+
+function download(content: string, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  announcer.say(`Arquivo ${name} gerado.`);
+}
+
+function exportAs(kind: string) {
+  if (!session) return announcer.say('Não há sessão para exportar.');
+  const base = safeFileName(session.title);
+  switch (kind) {
+    case 'txt':
+      return download(toTxt(session, false), `${base}-transcricao.txt`, 'text/plain;charset=utf-8');
+    case 'txt-times':
+      return download(toTxt(session, true), `${base}-transcricao-tempos.txt`, 'text/plain;charset=utf-8');
+    case 'md':
+      return download(toMarkdown(session), `${base}.md`, 'text/markdown;charset=utf-8');
+    case 'html':
+      return download(toHtml(session), `${base}.html`, 'text/html;charset=utf-8');
+    case 'vtt-speech':
+      return download(toVtt(revised(session)), `${base}-legendas.vtt`, 'text/vtt;charset=utf-8');
+    case 'vtt-description':
+      return download(toVtt(session.segments.filter((s) => s.type === 'description')), `${base}-audiodescricao.vtt`, 'text/vtt;charset=utf-8');
+    case 'json':
+      return download(toJson(session), `${base}.json`, 'application/json');
+  }
+}
+
+let selectTab: (id: string) => void = () => undefined;
+
+// ---------- Inicialização ----------
+async function init() {
+  prefs = await loadPrefs();
+  fillForm();
+  selectTab = initTabs(document.querySelector('[role=tablist]')!);
+  phonon = new PhononSettings(phononEngine, announcer, () => $<HTMLSelectElement>('lang').value, () => void refreshVoices());
+  void phonon;
+  session = await loadSession();
+  renderAll();
+  await refreshVoices();
+  await refreshKeyState();
+  $<HTMLInputElement>('src-youtube').checked = true;
+  updateSourceHelp();
+
+  $('connect').addEventListener('click', () => void connect());
+  $('video-select').addEventListener('change', (e) => {
+    scheduler.stop();
+    player = null;
+    send({ kind: 'select', videoIndex: Number((e.target as HTMLSelectElement).value) });
+    updateVideoInfo();
+  });
+  document.querySelectorAll('input[name=source]').forEach((r) => r.addEventListener('change', updateSourceHelp));
+  $('analyze').addEventListener('click', () => void analyze());
+  $('cancel-analysis').addEventListener('click', () => {
+    analysisController?.abort();
+    announcer.say('Cancelando a análise.');
+  });
+
+  $('ad-toggle').addEventListener('click', () => void toggleAd());
+  $('ad-now').addEventListener('click', async () => {
+    if (!session) return announcer.say('Analise um vídeo primeiro.');
+    if (!(await ensureVoiceReady())) return;
+    if (!scheduler.describeNow()) announcer.say('Não há descrição até este ponto do vídeo.');
+  });
+  $('ad-repeat').addEventListener('click', async () => {
+    if (!(await ensureVoiceReady())) return;
+    if (!scheduler.repeat()) announcer.say('Nenhuma descrição foi falada ainda.');
+  });
+  $('stop-voice').addEventListener('click', stopVoice);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !consentDialog.open) stopVoice();
+  });
+  $('sync-mode').addEventListener('change', () => {
+    void savePrefsFromForm();
+    if (scheduler.active) scheduler.start($<HTMLSelectElement>('sync-mode').value as never);
+  });
+
+  $('transcript-view').addEventListener('change', () => {
+    void savePrefsFromForm();
+    renderTranscriptView();
+  });
+  let searchTimer: number | undefined;
+  $('search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(renderTranscriptView, 300);
+  });
+
+  $('chat-form').addEventListener('submit', (e) => void askChat(e as SubmitEvent));
+  $('chat-clear').addEventListener('click', () => {
+    if (session) session.chat = [];
+    renderChat();
+    void persist();
+    announcer.say('Conversa apagada.');
+  });
+
+  $('save-key').addEventListener('click', async () => {
+    const v = $<HTMLInputElement>('api-key').value;
+    if (!looksLikeApiKey(v)) return announcer.say('Isso não parece uma chave do Gemini. Copie a chave do Google AI Studio e tente de novo.');
+    await setApiKey(v);
+    $<HTMLInputElement>('api-key').value = '';
+    await refreshKeyState();
+    announcer.say('Chave salva neste navegador.');
+  });
+  $('remove-key').addEventListener('click', async () => {
+    await removeApiKey();
+    geminiEngine.clearCache();
+    await refreshKeyState();
+    announcer.say('Chave removida. Os resultados da sessão foram mantidos.');
+  });
+  for (const id of ['engine', 'voice', 'rate', 'volume', 'lang', 'analysis-model', 'tts-model']) {
+    $(id).addEventListener('change', async () => {
+      await savePrefsFromForm();
+      fillForm();
+      if (id === 'engine') {
+        scheduler.stop();
+        updateAdButton();
+        await refreshVoices();
+      }
+    });
+  }
+  $('keep-session').addEventListener('change', async () => {
+    await savePrefsFromForm();
+    await persist();
+    announcer.say(prefs.keepSession ? 'A sessão será mantida neste computador.' : 'A sessão será apagada ao fechar o navegador.');
+  });
+  $('test-voice').addEventListener('click', () => void testVoice());
+  document.querySelectorAll<HTMLButtonElement>('[data-export]').forEach((b) => b.addEventListener('click', () => exportAs(b.dataset.export!)));
+  $('clear-session').addEventListener('click', async () => {
+    scheduler.stop();
+    session = null;
+    geminiEngine.clearCache();
+    await clearSession();
+    renderAll();
+    announcer.say('Sessão apagada: transcrição, descrições, índice e conversa.');
+  });
+  $('clear-all').addEventListener('click', async () => {
+    scheduler.stop();
+    session = null;
+    geminiEngine.clearCache();
+    await clearEverything();
+    await phonon.forget();
+    prefs = await loadPrefs();
+    fillForm();
+    renderAll();
+    await refreshKeyState();
+    announcer.say('Todos os dados do Videle foram apagados: sessão, preferências, chave e configuração do Phonon.');
+  });
+
+  // Sessão salva de um vídeo anterior não deve tocar automaticamente.
+  if (session) announcer.say(`Sessão anterior carregada: ${session.title}. Conecte o vídeo para navegar.`);
+}
+
+void init();
