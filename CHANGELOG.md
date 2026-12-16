@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 16/12/2026 (auditoria pré-lançamento v1.2)
+- Privacidade: sessão temporária por padrão (memória do Chrome); "Salvar esta sessão" explícito; lista de sessões salvas com abrir e apagar; "Redefinir preferências". A opção "Manter a sessão" saiu (sessão mantida antes vira sessão salva).
+- Chave Gemini só na memória por padrão; "Lembrar a chave neste navegador" opcional, com aviso de risco. Chave gravada pela 0.2 sem essa escolha passa para a memória.
+- Arquivo enviado pela File API é apagado do Google ao terminar, falhar ou cancelar a análise.
+- Voz do sistema renomeada para "Chrome TTS" (o Videle não chama SAPI 5 diretamente).
+- Licenças e avisos dentro do pacote (`licenses/`).
+- Documentação: especificação como fonte única (VID-001 a VID-042 com estado), rastreabilidade com caminhos reais, plano de pendências P0/P1/P2, matriz de compatibilidade, decisões D-010 a D-013, privacidade conferida com o código, guia da loja sem afirmações não validadas.
+
 ## 0.2.0 — 16/12/2026
 - Item "Abrir o Videle" no menu de contexto (tecla Aplicação, Shift+F10, botão direito); atalho Alt+Shift+V documentado.
 - Phonon: modelo português e vozes Isadora (padrão), Rafaela, Kaua e Lira incluídos na extensão (catálogo único em `src/phonon/catalog.ts`).

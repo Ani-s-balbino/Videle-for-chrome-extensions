@@ -18,6 +18,7 @@ import { ANALYSIS_TIMEOUT_MS, CHAT_TIMEOUT_MS, INLINE_LIMIT_BYTES } from '../pro
 import {
   analyzeVideo,
   chat as geminiChat,
+  deleteUploadedFile,
   GeminiError,
   uploadFile,
   type ConsentToken,
@@ -29,14 +30,24 @@ import { buildChatContext, extractTimestampRefs } from '../session/chat-context'
 import {
   clearEverything,
   clearSession,
+  deleteAllSavedSessions,
+  deleteSavedSession,
   getApiKey,
+  isApiKeyRemembered,
+  isSessionSaved,
+  listSavedSessions,
   loadPrefs,
   loadSession,
   looksLikeApiKey,
+  migrateLegacyStorage,
+  openSavedSession,
   removeApiKey,
+  resetPrefs,
   savePrefs,
   saveSession,
+  saveSessionPermanently,
   setApiKey,
+  setApiKeyRemembered,
 } from '../session/storage';
 import { PORT_NAME, parseTabToPanel, youtubeVideoId, type PlayerState, type VideoInfo } from '../shared/messages';
 import { formatMs, spokenTime } from '../shared/time';
@@ -302,6 +313,7 @@ async function analyze() {
   setAnalyzing(true);
   const durationMs = player?.durationMs || selectedVideo()?.durationMs || 0;
   const opts = { apiKey, signal: controller.signal, timeoutMs: ANALYSIS_TIMEOUT_MS };
+  let uploadedName = '';
   try {
     if (file) {
       if (file.size <= INLINE_LIMIT_BYTES) {
@@ -310,6 +322,7 @@ async function analyze() {
       } else {
         announcer.say('Enviando o arquivo ao Gemini. Isso pode demorar.');
         const up = await uploadFile(consent, file, file.name, { ...opts, onProgress: (t) => announcer.progress(`Arquivo: ${t}.`) });
+        uploadedName = up.name;
         input = { kind: 'uploaded', uri: up.uri, mimeType: up.mimeType };
       }
     }
@@ -355,6 +368,10 @@ async function analyze() {
   } finally {
     analysisController = null;
     setAnalyzing(false);
+    // Ciclo de vida do upload: apagar do Google assim que a análise termina, falha ou é cancelada.
+    if (uploadedName && !(await deleteUploadedFile(uploadedName, { apiKey }))) {
+      announcer.say('Não foi possível apagar do Google o arquivo enviado. Ele expira sozinho em cerca de 48 horas.');
+    }
   }
 }
 
@@ -439,7 +456,58 @@ function renderTranscriptView() {
 }
 
 async function persist() {
-  if (session) await saveSession(session, prefs.keepSession);
+  if (session) await saveSession(session);
+  await refreshSavedState();
+}
+
+// ---------- Sessões salvas (só por ação explícita, VID-036 a VID-039) ----------
+async function refreshSavedState() {
+  const saved = session ? await isSessionSaved(session.id) : false;
+  $('session-saved-state').textContent = !session
+    ? 'Nenhuma sessão aberta.'
+    : saved
+      ? `A sessão "${session.title}" está salva neste computador; as mudanças nela continuam sendo salvas.`
+      : `A sessão "${session.title}" é temporária.`;
+  $<HTMLButtonElement>('save-session').disabled = !session || saved;
+  const list = $('saved-list');
+  const items = await listSavedSessions();
+  list.replaceChildren(
+    ...items.map((s) => {
+      const li = document.createElement('li');
+      const label = `${s.title}, salva em ${new Date(s.savedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
+      const text = document.createElement('span');
+      text.textContent = `${label} `;
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = 'Abrir';
+      open.setAttribute('aria-label', `Abrir ${label}`);
+      open.addEventListener('click', async () => {
+        scheduler.stop();
+        session = await openSavedSession(s.id);
+        renderAll();
+        await refreshSavedState();
+        announcer.say(session ? `Sessão "${s.title}" aberta. Conecte o vídeo para navegar.` : 'Não foi possível abrir a sessão.');
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = 'Apagar';
+      del.setAttribute('aria-label', `Apagar ${label}`);
+      del.addEventListener('click', async () => {
+        await deleteSavedSession(s.id);
+        await refreshSavedState();
+        $('h-saved').focus();
+        announcer.say(`Sessão salva "${s.title}" apagada.`);
+      });
+      li.append(text, open, ' ', del);
+      return li;
+    }),
+  );
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.textContent = 'Nenhuma sessão salva.';
+    list.append(li);
+  }
+  $<HTMLButtonElement>('delete-saved-all').disabled = !items.length;
 }
 
 // ---------- Audiodescrição ----------
@@ -579,7 +647,6 @@ async function savePrefsFromForm() {
   prefs.voice.syncMode = $<HTMLSelectElement>('sync-mode').value as never;
   prefs.analysisModel = $<HTMLInputElement>('analysis-model').value.trim() || prefs.analysisModel;
   prefs.ttsModel = $<HTMLInputElement>('tts-model').value.trim() || prefs.ttsModel;
-  prefs.keepSession = $<HTMLInputElement>('keep-session').checked;
   prefs.transcriptView = $<HTMLSelectElement>('transcript-view').value as never;
   await savePrefs(prefs);
 }
@@ -592,7 +659,6 @@ function fillForm() {
   $<HTMLSelectElement>('sync-mode').value = prefs.voice.syncMode;
   $<HTMLInputElement>('analysis-model').value = prefs.analysisModel;
   $<HTMLInputElement>('tts-model').value = prefs.ttsModel;
-  $<HTMLInputElement>('keep-session').checked = prefs.keepSession;
   $<HTMLSelectElement>('transcript-view').value = prefs.transcriptView;
   $('rate').setAttribute('aria-valuetext', `${prefs.voice.rate} vezes`);
   $('volume').setAttribute('aria-valuetext', `${Math.round(prefs.voice.volume * 100)} por cento`);
@@ -600,7 +666,13 @@ function fillForm() {
 
 async function refreshKeyState() {
   const key = await getApiKey();
-  $('key-state').textContent = key ? `Chave salva, terminando em ${key.slice(-4)}.` : 'Nenhuma chave salva.';
+  const remembered = await isApiKeyRemembered();
+  $<HTMLInputElement>('remember-key').checked = remembered;
+  $('key-state').textContent = !key
+    ? 'Nenhuma chave informada.'
+    : remembered
+      ? `Chave terminando em ${key.slice(-4)}, lembrada neste navegador.`
+      : `Chave terminando em ${key.slice(-4)}, só até fechar o Chrome.`;
 }
 
 async function testVoice() {
@@ -663,10 +735,14 @@ async function init() {
     () => prefs.voice.voiceId,
     () => void refreshVoices(),
   );
+  const migrated = await migrateLegacyStorage();
   session = await loadSession();
   renderAll();
   await refreshVoices();
   await refreshKeyState();
+  await refreshSavedState();
+  if (migrated.keyMovedToMemory) announcer.say('Atualização: a chave do Gemini agora fica só até fechar o Chrome. Para guardá-la, marque Lembrar a chave neste navegador.');
+  if (migrated.sessionMoved) announcer.say('A sessão que você tinha mantido foi movida para Sessões salvas.');
   $<HTMLInputElement>('src-youtube').checked = true;
   updateSourceHelp();
 
@@ -724,10 +800,11 @@ async function init() {
   $('save-key').addEventListener('click', async () => {
     const v = $<HTMLInputElement>('api-key').value;
     if (!looksLikeApiKey(v)) return announcer.say('Isso não parece uma chave do Gemini. Copie a chave do Google AI Studio e tente de novo.');
-    await setApiKey(v);
+    const remember = $<HTMLInputElement>('remember-key').checked;
+    await setApiKey(v, remember);
     $<HTMLInputElement>('api-key').value = '';
     await refreshKeyState();
-    announcer.say('Chave salva neste navegador.');
+    announcer.say(remember ? 'Chave lembrada neste navegador.' : 'Chave em uso até fechar o Chrome. Ela não foi gravada no disco.');
   });
   $('remove-key').addEventListener('click', async () => {
     await removeApiKey();
@@ -748,10 +825,33 @@ async function init() {
       }
     });
   }
-  $('keep-session').addEventListener('change', async () => {
-    await savePrefsFromForm();
-    await persist();
-    announcer.say(prefs.keepSession ? 'A sessão será mantida neste computador.' : 'A sessão será apagada ao fechar o navegador.');
+  $('remember-key').addEventListener('change', async (e) => {
+    const on = (e.target as HTMLInputElement).checked;
+    // Sem chave informada, a escolha vale para o próximo "Usar esta chave".
+    if (!(await setApiKeyRemembered(on))) {
+      announcer.say(on ? 'A próxima chave informada será lembrada neste navegador. ' + $('remember-key-warn').textContent : 'A próxima chave não será gravada no disco.');
+      return;
+    }
+    await refreshKeyState();
+    announcer.say(on ? 'Chave lembrada neste navegador.' : 'A chave não está mais gravada no disco; vale até fechar o Chrome.');
+  });
+  $('save-session').addEventListener('click', async () => {
+    if (!session) return announcer.say('Não há sessão para salvar.');
+    await saveSessionPermanently(session);
+    await refreshSavedState();
+    announcer.say(`Sessão "${session.title}" salva neste computador. Ela aparece em Sessões salvas.`);
+  });
+  $('delete-saved-all').addEventListener('click', async () => {
+    await deleteAllSavedSessions();
+    await refreshSavedState();
+    announcer.say('Todas as sessões salvas foram apagadas. A sessão atual e as preferências foram mantidas.');
+  });
+  $('reset-prefs').addEventListener('click', async () => {
+    await resetPrefs();
+    prefs = await loadPrefs();
+    fillForm();
+    await refreshVoices();
+    announcer.say('Preferências redefinidas para o padrão. Sessões e chave não foram alteradas.');
   });
   $('test-voice').addEventListener('click', () => void testVoice());
   document.querySelectorAll<HTMLButtonElement>('[data-export]').forEach((b) => b.addEventListener('click', () => exportAs(b.dataset.export!)));
@@ -761,7 +861,8 @@ async function init() {
     geminiEngine.clearCache();
     await clearSession();
     renderAll();
-    announcer.say('Sessão apagada: transcrição, descrições, índice e conversa.');
+    await refreshSavedState();
+    announcer.say('Sessão atual encerrada e apagada: transcrição, descrições, índice e conversa. Sessões salvas não foram alteradas.');
   });
   $('clear-all').addEventListener('click', async () => {
     scheduler.stop();
@@ -773,11 +874,12 @@ async function init() {
     fillForm();
     renderAll();
     await refreshKeyState();
-    announcer.say('Todos os dados do Videle foram apagados: sessão, preferências, chave e configuração do Phonon.');
+    await refreshSavedState();
+    announcer.say('Todos os dados do Videle foram apagados: sessão atual, sessões salvas, preferências, chave e arquivos Phonon escolhidos.');
   });
 
   // Sessão salva de um vídeo anterior não deve tocar automaticamente.
-  if (session) announcer.say(`Sessão anterior carregada: ${session.title}. Conecte o vídeo para navegar.`);
+  if (session) announcer.say(`Sessão atual recuperada: ${session.title}. Conecte o vídeo para navegar.`);
 }
 
 void init();

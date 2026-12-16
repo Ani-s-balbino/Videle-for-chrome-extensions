@@ -3,6 +3,7 @@ import {
   analyzeVideo,
   buildAnalysisRequest,
   classifyHttpError,
+  deleteUploadedFile,
   extractAudio,
   extractText,
   GeminiError,
@@ -68,5 +69,27 @@ describe('adaptador Gemini', () => {
     expect(text).toBe('{}');
     const second = JSON.parse((f.mock.calls[1][1] as RequestInit).body as string);
     expect(second.generationConfig.responseSchema).toBeUndefined();
+  });
+});
+
+describe('deleteUploadedFile', () => {
+  it('chama DELETE com a chave no cabeçalho e recusa nomes estranhos', async () => {
+    const calls: [string, RequestInit][] = [];
+    const fetchImpl = (async (u: string, i: RequestInit) => {
+      calls.push([u, i]);
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    expect(await deleteUploadedFile('files/abc123', { apiKey: 'K', fetchImpl })).toBe(true);
+    expect(calls[0][0]).toMatch(/\/v1beta\/files\/abc123$/);
+    expect(calls[0][1].method).toBe('DELETE');
+    expect((calls[0][1].headers as Record<string, string>)['x-goog-api-key']).toBe('K');
+    expect(calls[0][0]).not.toContain('K');
+    expect(await deleteUploadedFile('../outra/coisa', { apiKey: 'K', fetchImpl })).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('falha de rede devolve false sem lançar', async () => {
+    const fetchImpl = (async () => { throw new TypeError('offline'); }) as unknown as typeof fetch;
+    expect(await deleteUploadedFile('files/x', { apiKey: 'K', fetchImpl })).toBe(false);
   });
 });

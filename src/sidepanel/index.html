@@ -118,11 +118,16 @@
 
       <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden>
         <h3>Chave do Gemini</h3>
-        <p class="warn">A chave fica guardada neste navegador e <strong>não é protegida</strong>: quem tiver acesso a este computador pode lê-la. Use uma chave própria, dedicada ao Videle, com cota limitada. O nível gratuito do Gemini pode usar o conteúdo enviado para melhorar produtos do Google.</p>
+        <p>Sua chave da API é uma credencial pessoal. Por padrão, o Videle a usa só enquanto o Chrome estiver aberto e não a grava no disco. Use uma chave própria, dedicada ao Videle, com cota limitada. O nível gratuito do Gemini pode usar o conteúdo enviado para melhorar produtos do Google. O Videle nunca pede senha, cookie ou login do YouTube, Instagram, TikTok ou de plataformas acadêmicas.</p>
         <label for="api-key">Chave da API</label>
         <input type="password" id="api-key" autocomplete="off" spellcheck="false" />
+        <div>
+          <input type="checkbox" id="remember-key" aria-describedby="remember-key-warn" />
+          <label for="remember-key">Lembrar a chave neste navegador</label>
+        </div>
+        <p id="remember-key-warn" class="warn">Se você escolher lembrar, a chave fica gravada neste navegador. Esse armazenamento não é um cofre criptográfico e não elimina o risco de acesso por software malicioso ou por alguém com acesso ao seu perfil do Chrome.</p>
         <div class="row">
-          <button type="button" id="save-key">Salvar chave</button>
+          <button type="button" id="save-key">Usar esta chave</button>
           <button type="button" id="remove-key">Remover chave</button>
         </div>
         <p id="key-state" class="muted"></p>
@@ -201,11 +206,17 @@
         </div>
 
         <h3>Privacidade e dados</h3>
-        <div>
-          <input type="checkbox" id="keep-session" /> <label for="keep-session">Manter a sessão depois de fechar o navegador</label>
-        </div>
+        <p>A sessão atual (transcrição, audiodescrição, índice e conversa) é temporária: fica só na memória do Chrome e some ao encerrar a sessão ou fechar o navegador. Nada vira histórico sem você pedir. As preferências de voz e acessibilidade ficam guardadas neste computador. Apagar aqui não apaga o que já foi enviado ao Google; isso segue a política do Gemini.</p>
+        <p id="session-saved-state" class="muted"></p>
         <div class="row wrap">
-          <button type="button" id="clear-session">Apagar sessão atual</button>
+          <button type="button" id="save-session">Salvar esta sessão neste computador</button>
+          <button type="button" id="clear-session">Encerrar e apagar a sessão atual</button>
+        </div>
+        <h4 id="h-saved" tabindex="-1">Sessões salvas</h4>
+        <ul id="saved-list" aria-labelledby="h-saved"></ul>
+        <div class="row wrap">
+          <button type="button" id="delete-saved-all">Apagar todas as sessões salvas</button>
+          <button type="button" id="reset-prefs">Redefinir preferências</button>
           <button type="button" id="clear-all" class="danger">Apagar todos os dados do Videle</button>
         </div>
       </div>

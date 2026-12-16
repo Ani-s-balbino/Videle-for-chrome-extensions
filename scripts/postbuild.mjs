@@ -1,10 +1,32 @@
 // Copia o manifest e confere que nenhum arquivo do build carrega código remoto.
-import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
 
 execSync('npx vite build --config vite.content.config.ts', { stdio: 'inherit' });
 copyFileSync('manifest.json', 'dist/manifest.json');
+
+// Licenças e avisos dentro do pacote (THIRD_PARTY.md; auditoria AUD-009).
+mkdirSync('dist/licenses', { recursive: true });
+copyFileSync('LICENSE', 'dist/licenses/LICENSE-Videle-GPL-3.0.txt');
+copyFileSync('THIRD_PARTY.md', 'dist/licenses/THIRD_PARTY.md');
+for (const f of ['LICENSE-MIT', 'LICENSE-APACHE', 'THIRD_PARTY_LICENSES.md']) {
+  copyFileSync(`node_modules/phonon-tts/${f}`, `dist/licenses/phonon-tts-${f}${f.endsWith('.md') ? '' : '.txt'}`);
+}
+writeFileSync(
+  'dist/licenses/MODELO-E-VOZES-PHONON.txt',
+  [
+    'Modelo Phonon 40m português (gradium/phonon-40m-pt, revisão ad0847cbc01113a323a027963e1ee5fe9bc1b2d6)',
+    'e vozes Isadora, Rafaela e Kaua (gradium/phonon-voices) — © Gradium.',
+    'Licença: Creative Commons Atribuição-NãoComercial 4.0 Internacional (CC BY-NC 4.0)',
+    'https://creativecommons.org/licenses/by-nc/4.0/',
+    'Uso somente não comercial, com atribuição. Estes arquivos NÃO estão sob a GPL-3.0 do código do Videle.',
+    '',
+    'Voz Lira: voz sintética original criada por Ani com o desenho de voz do Phonon; gerada com o modelo acima,',
+    'segue as mesmas condições não comerciais (CC BY-NC 4.0).',
+    '',
+  ].join('\n'),
+);
 
 // Pastas ocultas copiadas de public/ (ex.: .cache/ do download do Hugging Face) não vão para o pacote.
 // Apaga só a cópia em dist/; os arquivos em public/ não são tocados.

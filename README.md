@@ -4,9 +4,10 @@ Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreen
 transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice clicável e chat
 com referências de tempo. Prioridade: pessoas cegas e com baixa visão.
 
-> Estado: **protótipo 0.1**. Os fluxos funcionam em testes automatizados e num Chrome real com respostas simuladas do
-> Gemini, e o Phonon em português já fala num Chrome real com o modelo incluído. Ainda faltam o teste com chave Gemini
-> real e o teste com NVDA (veja `docs/TEST-PLAN.md`).
+> Estado: **versão 0.3.0, em preparação para lançamento, ainda não publicada.** Os fluxos passam nos testes
+> automatizados e num Chrome real com respostas simuladas do Gemini; o Phonon em português fala num Chrome real.
+> **Ainda não validado:** análise, chat e voz com chave Gemini real; uso completo com NVDA; qualidade da transcrição e
+> da audiodescrição com pessoas cegas e com baixa visão. Pendências em `docs/PLANO.md`; evidências em `docs/TEST-PLAN.md`.
 
 ## Instalar (modo desenvolvedor)
 
@@ -28,19 +29,22 @@ npm test           # testes unitários
 
 1. Abra um vídeo (YouTube público ou página com `<video>` HTML5) e clique em **Conectar ao vídeo desta aba**.
    O Chrome pede permissão só para aquele site.
-2. Em **Configurações**, cole sua chave do Gemini ([Google AI Studio](https://aistudio.google.com/api-keys)).
-   Leia o aviso: a chave fica no navegador e não é protegida.
+2. Em **Configurações**, cole sua chave do Gemini ([Google AI Studio](https://aistudio.google.com/api-keys)) e use
+   **Usar esta chave**. Por padrão ela vale só até fechar o Chrome e não é gravada no disco. Marque **Lembrar a chave
+   neste navegador** só se quiser; leia o aviso (não é um cofre). O Videle nunca pede login das plataformas de vídeo.
 3. Escolha a fonte (YouTube, arquivo do computador ou só as legendas da página) e **Analisar vídeo**.
    Antes de qualquer envio aparece um diálogo dizendo o que vai, para quem e para quê.
 4. Leia a transcrição, a audiodescrição, a transcrição descritiva e o índice; os tempos são botões que levam o vídeo ao ponto.
 5. **Iniciar audiodescrição**: no modo padrão o vídeo pausa em cada descrição, a voz fala e o vídeo continua.
    `Esc` ou **Parar voz** interrompe tudo na hora.
+6. A sessão é **temporária**: some ao encerrá-la ou fechar o navegador. Para guardar, use **Salvar esta sessão** em
+   Configurações › Privacidade e dados; lá também ficam as sessões salvas (abrir ou apagar) e **Redefinir preferências**.
 
 ## Vozes
 
 | Motor | Onde roda | Observação |
 |---|---|---|
-| Vozes do sistema | No computador (SAPI 5 no Windows) | Padrão. Instale uma voz pt-BR no Windows se não houver. |
+| Vozes do sistema (Chrome TTS) | No computador | Padrão. Usa as vozes instaladas no Windows que o Chrome expõe; instale uma voz pt-BR se não houver. |
 | Gemini TTS | Google | Pede autorização própria; envia o texto das descrições. |
 | Phonon local | No computador (WebAssembly) | Modelo em português e vozes incluídos na extensão. Veja abaixo. |
 
@@ -62,14 +66,30 @@ Nada é enviado à internet no Phonon.
 
 ## Estrutura
 
-Veja `docs/PLANO.md` (fatias e estrutura), `docs/ESPECIFICACAO.md` (arquitetura) e `docs/DECISIONS.md`.
-Os documentos de concepção (`.docx`) na pasta acima continuam sendo a fonte de verdade do produto.
+| Documento | Conteúdo |
+|---|---|
+| `docs/ESPECIFICACAO.md` | Requisitos VID-001 a VID-042 com estado, arquitetura, rastreabilidade, matriz de compatibilidade |
+| `docs/PLANO.md` | Pendências P0/P1/P2 e decisões abertas |
+| `docs/DECISIONS.md` | Registro de decisões |
+| `docs/PRIVACY-SECURITY.md` | Dados, retenção, consentimento, licenças |
+| `docs/ACCESSIBILITY.md` | O que foi implementado e roteiro de teste com NVDA |
+| `docs/TEST-PLAN.md` | Testes executados, evidências e pendentes |
+| `docs/PUBLICAR-CHROME-WEB-STORE.md` | Guia de publicação (revalidar no painel da loja antes de enviar) |
+| `THIRD_PARTY.md` | Componentes de terceiros e licenças |
 
 ## Limitações conhecidas
 
-- Fontes de análise: URL pública do YouTube e arquivo local. Captura da aba (`tabCapture`) ainda não implementada.
-- Vídeos com DRM, dentro de iframes de outro domínio ou de serviços de streaming comerciais não são suportados (por decisão).
-- A audiodescrição é gerada por IA e pode errar; trechos incertos são marcados.
+- Análise por IA só com URL pública do YouTube ou arquivo local. Em outras páginas (plataformas acadêmicas, Instagram,
+  TikTok) o Videle controla o player e lê legendas quando a página permite; compatibilidade experimental (veja
+  `docs/ESPECIFICACAO.md` §13). Captura da aba está fora do escopo atual.
+- Vídeos com DRM, paywall ou proteção não são suportados; o Videle não contorna controles de acesso.
+- Transcrição, audiodescrição e chat dependem de internet e do Gemini; a IA pode errar e os trechos incertos são marcados.
+  Sem internet, as vozes locais (Chrome TTS, Phonon) leem o que já foi gerado.
+- Sincronização manual, "pausar e perguntar" e feedback por trecho são **propostos**, ainda não existem.
+
+## Suporte e segurança
+
+Canal de suporte e de reporte de vulnerabilidades: **a definir antes da publicação** (pendência AUD-020).
 
 ## Licença
 

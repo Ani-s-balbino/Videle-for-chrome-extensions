@@ -79,7 +79,6 @@ export interface Preferences {
   voice: VoiceSettings;
   analysisModel: string;
   ttsModel: string;
-  keepSession: boolean;
   transcriptView: 'clean' | 'timed' | 'revised';
 }
 

@@ -1,19 +1,11 @@
-# Videle — Plano de execução
+# Videle — Plano de pendências e evolução
 
-Versão 0.1 · 16/12/2026 · derivado de `Videle_Plano_Mestre_v1.2` e `Videle_Especificacao_Revisada_v1.3`.
+Versão 0.3 · 16/12/2026 · substitui o plano de fatias S0–S8 (todas entregues, ver `CHANGELOG.md`).
+Base: *Auditoria consolidada pré-lançamento v1.2* (Ani, 16/12/2026). Requisitos e estado de cada um:
+`ESPECIFICACAO.md` §12. Decisões: `DECISIONS.md`.
 
-Este plano transforma os documentos de concepção em fatias verticais pequenas. Cada fatia deixa a extensão
-instalável, com testes automatizados executados e um roteiro manual de verificação. Os documentos de origem
-continuam sendo a fonte de verdade de produto; este arquivo registra **como** e **em que ordem** o código é feito.
-
-## Fontes lidas
-
-| Arquivo | Papel |
-|---|---|
-| `Videle_Especificacao_Revisada_v1.3_Phonon_Privacidade.docx` | Especificação funcional vigente (seções 1–32). |
-| `Videle_Plano_Mestre_v1.2_Phonon_Privacidade.docx` | Processo, regras de negócio RN-001…RN-015, riscos R-01…R-16, fases 0–10. |
-| `Videle_Especificacao_Revisada_e_Plano_de_Desenvolvimento.docx` | Versão anterior da especificação (substituída pela v1.3). |
-| `phonon-test/` | Projeto Vite com `phonon-tts@0.9.0` e a voz `Lira.safetensors` (embedding `speaker_wavs` F32 [1,512,125]). |
+O Videle tem uma base funcional, mas **não está pronto para publicação**: os itens P0 abaixo precisam estar concluídos,
+com evidência registrada em `TEST-PLAN.md`.
 
 ## Estrutura do repositório
 
@@ -21,51 +13,63 @@ continuam sendo a fonte de verdade de produto; este arquivo registra **como** e 
 videle/
 ├── manifest.json            # Manifest V3 (copiado para dist/)
 ├── src/
-│   ├── background/          # service worker: abre o painel, nada de estado crítico
+│   ├── background/          # service worker: painel, atalho, menu de contexto
 │   ├── content/             # detector de vídeo + ponte de controle do player
 │   ├── sidepanel/           # interface acessível (HTML, CSS, controllers)
-│   ├── shared/              # tipos, tempo, mensagens, validação de schema
-│   ├── providers/           # Gemini (análise multimodal, chat, TTS) — BYOK
-│   ├── speech/              # contrato SpeechEngine, chrome.tts, Gemini TTS, fila sincronizada
-│   ├── phonon/              # adaptador Phonon local (WASM) e validação de arquivos
-│   ├── session/             # sessão, persistência, limpeza
+│   ├── shared/              # tipos, tempo, mensagens
+│   ├── providers/           # Gemini (análise, chat, TTS, File API) — BYOK
+│   ├── speech/              # contrato SpeechEngine, Chrome TTS, Gemini TTS, player PCM, fila sincronizada
+│   ├── phonon/              # catálogo, motor Phonon (WASM), validação, arquivos escolhidos
+│   ├── session/             # sessão temporária, sessões salvas, chave, legendas, contexto do chat
 │   └── export/              # TXT, Markdown, VTT, JSON, HTML acessível
+├── public/models/phonon/pt/ # modelo e vozes (fora do git; necessário para o build)
+├── scripts/postbuild.mjs    # content script, manifest, licenças no pacote, verificações
 ├── tests/unit/              # Vitest (jsdom)
-├── docs/                    # PLANO, ESPECIFICACAO, DECISIONS, PRIVACY-SECURITY, ACCESSIBILITY, TEST-PLAN
-└── dist/                    # build carregável em chrome://extensions (não versionado)
+└── docs/                    # este plano, especificação, decisões, privacidade, acessibilidade, testes, loja
 ```
 
-Ferramentas: TypeScript estrito, Vite (build multi-entrada, sem plugin de terceiros), Vitest + jsdom.
-Nenhum código remoto é carregado; o WASM do Phonon é empacotado na extensão.
+## P0 — antes de publicar
 
-## Fatias
+| ID | Pendência | Estado em 16/12/2026 | Quem | Critério de conclusão |
+|---|---|---|---|---|
+| AUD-001 | README com versão e estado reais | Feito (0.3.0) | Claude | README sem afirmações além do testado |
+| AUD-002 | Especificação em fonte única | Feito: `ESPECIFICACAO.md` §12 incorpora VID-001 a 042 | Claude | Nenhum documento externo necessário |
+| AUD-003 | Rastreabilidade com caminhos reais | Feito: `ESPECIFICACAO.md` §11 | Claude | Todos os caminhos existem |
+| AUD-004 | Plano com estado real | Feito: este documento | Claude | — |
+| AUD-005 | Gemini real: YouTube, arquivo, chat, TTS, erros | **Pendente** | Ani (chave) + Claude | Registro com data, modelo, resultado em `TEST-PLAN.md` |
+| AUD-006 | NVDA + Chrome + Windows 11, fluxo completo | **Pendente** | Ani | Roteiro de `ACCESSIBILITY.md` executado, sem bloqueadores |
+| AUD-007 | Qualidade de transcrição e AD com pessoas cegas e com baixa visão | **Pendente** | Ani + participantes | Critérios de `TEST-PLAN.md` §Editorial |
+| AUD-008 | Privacidade, retenção, consentimento, declarações da loja | Revisado contra o código (sessão e chave novas) | Claude; revisão jurídica: Ani | `PRIVACY-SECURITY.md` igual ao código; política pública publicada |
+| AUD-009 | Licenças, atribuições e arquivos distribuídos | Inventário atualizado; licenças vão no pacote (`dist/licenses/`) | Claude | `THIRD_PARTY.md` confere com o ZIP |
+| AUD-018 | Testes do pacote final exato | Parcial: build limpo e e2e do `dist/` | Claude + Ani | ZIP da loja instalado e testado em Chrome limpo |
+| AUD-019 | Permissões e justificativas da loja | Revisado: cada permissão tem uso no código (`ESPECIFICACAO.md` §2) | Claude | Texto da loja igual à tabela |
+| AUD-020 | Canal de suporte e de vulnerabilidades | **Pendente** | Ani | E-mail/canal definido no README e na loja |
+| — | Teste em ambiente acadêmico (LMS) | **Pendente**: Ani vai enviar o link | Ani + Claude | Linha da matriz de compatibilidade preenchida |
 
-| Fatia | Entrega | Requisitos cobertos | Critério de saída |
-|---|---|---|---|
-| S0 | Leitura, estrutura, plano, especificação, decisões | — | Documentos revisados por Ani |
-| S1 | Fundação: manifest, build, painel lateral acessível (cabeçalho, ações, abas, região de status), preferências | VID-001, VID-013 | Extensão carrega; abas por teclado; testes de UI passam |
-| S2 | Detecção de vídeo HTML5/YouTube, escolha entre vários vídeos, eventos (play/pause/seek/rate), seek por comando, leitura de legendas acessíveis (text tracks) | VID-002, VID-005 (seek) | Painel mostra título/duração/tempo; salto funciona na página de teste |
-| S3 | Consentimento granular + provedor Gemini (BYOK) + análise do vídeo (URL pública do YouTube ou arquivo escolhido) com saída JSON validada | VID-003, VID-014, VID-017, VID-018, VID-021, VID-022 | Nenhuma requisição sem consentimento (teste negativo); JSON inválido é rejeitado |
-| S4 | Resultados: transcrição corrida / com tempos, audiodescrição, transcrição descritiva alternada, sons, índice clicável, busca | VID-004, VID-005, VID-006, VID-015, VID-016 | Leitura contínua sem timestamps; índice salta o player |
-| S5 | Voz: contrato SpeechEngine, chrome.tts (SAPI 5), Gemini TTS, fila temporal com generationId, modos "pausar e descrever" e "sob demanda", parar/repetir | VID-007, VID-008, VID-009, VID-019, VID-023 | Parar cancela fala e fila; seek invalida itens vencidos (testes de corrida) |
-| S6 | **Phonon local**: seleção de modelo-base e voz pelo usuário, validação, status disponível/indisponível/incompatível, "Testar voz", motor na fila | Seções 8.3 e 13.6 | Nenhuma transmissão de rede durante configuração/síntese; cancelamento imediato |
-| S7 | Exportação (TXT, MD, VTT, JSON, HTML), limpar sessão / chave / Phonon separadamente, chat com evidências temporais | VID-010, VID-011, VID-012 | Arquivos gerados por ação explícita; limpeza verificável |
-| S8 | PRIVACY-SECURITY, ACCESSIBILITY, TEST-PLAN, roteiro NVDA | VID-024 | Roteiro manual pronto para execução por Ani |
+## P1 — recomendado para a primeira versão pública (decisão de Ani)
 
-Fora deste ciclo (conforme spec §14.3 e §27): captura da aba (`tabCapture`) e amostragem própria de quadros,
-ducking, descrição em pausas naturais, Gradium, Instagram/TikTok/EAD, helper nativo para cofre de chaves.
-A captura da aba fica planejada como S9 depois de validar o fluxo com YouTube e arquivo local.
+| ID | Recurso | Estado |
+|---|---|---|
+| AUD-010 / VID-025, 026 | Botão "Sincronizar audiodescrição com o vídeo" e atalho no painel | Proposto |
+| AUD-011 / VID-027 | Recuperar falha de Gemini TTS: tentar de novo, voz local, ler texto | Parcial |
+| AUD-012 / VID-028, 029 | Pausar e perguntar sobre o trecho; retomar só por comando | Parcial |
+| AUD-013 / VID-030 | Ações rápidas: explique melhor, de outra forma, exemplo, resumo, definir termo | Proposto |
+| AUD-014 / VID-031, 032 | Feedback local por trecho e correção preservando o original | Proposto |
+| AUD-016 | Retry de análise/upload após falha de rede | Parcial (upload apagado ao final; sem retomada) |
+| AUD-017 / VID-035 | Cobertura e incerteza compreensíveis | Parcial |
+| VID-034 | Estados de conectividade e serviço | Parcial |
 
-## Gates
+## P2 — evolução
 
-O plano mestre pede execução estritamente sequencial com aprovação humana a cada tarefa. Proposta para este
-ciclo: executar S1–S8 em sequência, cada uma com testes automatizados verdes antes da próxima, e entregar
-tudo para revisão de Ani; os gates humanos (NVDA, qualidade editorial, licenças) ficam registrados em
-`TEST-PLAN.md` como pendentes, porque dependem de pessoas e de uma chave real.
+Comparar trechos (VID-030 P2); avaliação de respostas do chat (VID-033); métricas de qualidade; cache de áudio
+delimitado; histórico de correções; processamento de vídeos longos em blocos com checkpoints (auditoria §20.2);
+captura de aba (fora do escopo atual, D-003).
 
-## O que só Ani pode validar
+## Decisões ainda abertas (auditoria §22)
 
-1. Teste com chave Gemini real (o formato das APIs Gemini mudou em 2026; o código isola os formatos para ajuste rápido).
-2. Teste manual com NVDA + Chrome + Windows 11.
-3. Licença do modelo Phonon 40m em português (CC BY-NC 4.0) para o uso pretendido.
-4. Autorização de uso da voz Lira.
+1. A sessão temporária deve terminar também ao fechar a aba de origem? (proposta atual: não, D-010)
+2. Quais plataformas entram como "suportadas" no lançamento (depende dos testes).
+3. Modo de roteiro completo de AD: análise integral, progressiva ou sob demanda.
+4. Fallback entre Gemini TTS, Phonon e Chrome TTS: automático ou só oferecido.
+5. Sincronizar e pausar/perguntar entram na primeira versão ou numa atualização logo depois?
+6. Correções locais valem só na sessão atual ou também nas salvas?

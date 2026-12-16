@@ -10,18 +10,21 @@ usuário escolhe. Sem instalador, sem processo nativo, sem porta local.
 Alternativas: host nativo (mais superfície de ataque, instalador, manutenção); servidor localhost (vetado pela spec).
 Consequências: elimina os riscos R-06 e os requisitos de instalação/desinstalação de host; exige CSP
 `wasm-unsafe-eval` e ~11 MB de WASM no pacote; desempenho depende do CPU (threads exigem isolamento de origem).
-O modelo/voz continuam **não distribuídos** pelo Videle.
+Atualizado por D-008: o modelo português e as vozes passaram a ir no pacote.
 
 ## D-002 · Voz toca no painel lateral, não em documento offscreen
 Offscreen com motivo `AUDIO_PLAYBACK` fecha após 30 s sem áudio, descartando o modelo carregado. O painel fica
 aberto durante a sessão. Se o painel fechar, a voz para — comportamento coerente com "parar".
 
-## D-003 · Primeira fonte de análise: URL pública do YouTube e arquivo escolhido **(a confirmar)**
-A spec §32 deixa em aberto. Captura de aba (`tabCapture`) exige documento offscreen, segmentação e amostragem própria
-de quadros; fica para a fatia S9. Legendas da página (text tracks) são aproveitadas sem IA.
+## D-003 · Fontes de análise: URL pública do YouTube, arquivo escolhido e legendas da página
+A direção de produto (auditoria v1.2, §19) inclui plataformas acadêmicas, Instagram e TikTok. A primeira versão
+analisa por URL pública do YouTube ou arquivo; nas demais, controla o player e lê legendas quando a página permite, e
+a compatibilidade é publicada por fonte (ESPECIFICACAO §13). **Captura de aba (`tabCapture`) e amostragem própria de
+quadros ficam fora do escopo atual** (exigem documento offscreen, segmentação e revisão de privacidade). Nunca
+contornar DRM, paywall ou login.
 
-## D-004 · BYOK em chrome.storage.local com aviso **(a confirmar)**
-Protótipo pessoal (spec §26.1). A interface diz claramente que a chave não fica protegida. Sem backend.
+## D-004 · BYOK, sem backend
+Cada pessoa usa a própria chave Gemini; o Videle não tem servidor nem chave do desenvolvedor. Armazenamento: D-011.
 
 ## D-005 · TypeScript + Vite + Vitest, sem framework de UI
 Painel pequeno, controle total da semântica e foco; menos dependências (R-16).
@@ -47,3 +50,28 @@ Voz Lira: voz própria de Ani, criada no desenho de voz do Phonon (por isso fora
 Atalho `_execute_action` (padrão Alt+Shift+V; Chrome e NVDA não usam essa combinação; alterável em
 chrome://extensions/shortcuts) e item "Abrir o Videle" no menu de contexto da página, que abre o painel com
 `chrome.sidePanel.open` no próprio gesto. Nova permissão `contextMenus` (não dá acesso ao conteúdo da página).
+
+## D-010 · Sessões temporárias por padrão; salvar só por ação explícita (16/12/2026, aprovada por Ani)
+Contexto: auditoria v1.2 §24.1. Decisão: a sessão atual fica em `chrome.storage.session` (memória do Chrome, nunca
+no disco). Ela termina em "Encerrar e apagar a sessão atual" ou ao fechar o navegador. Fechar o painel ou a aba **não**
+apaga, para a pessoa não perder uma análise longa por engano e ainda poder exportar ou salvar. **(proposta, a confirmar
+por Ani: a auditoria sugeria considerar também o fechamento da aba.)** "Salvar esta sessão" cria uma cópia em
+`chrome.storage.local`, que passa a acompanhar as mudanças da sessão até ser apagada. Preferências persistem à parte.
+A opção antiga "Manter a sessão" (0.1/0.2) foi removida; uma sessão mantida antes vira sessão salva na atualização.
+
+## D-011 · Chave Gemini só na memória por padrão; "lembrar" é opcional (16/12/2026, aprovada por Ani)
+Contexto: auditoria v1.2 §24.2. Decisão: a chave fica em `chrome.storage.session` (memória, some ao fechar o Chrome,
+inacessível a content scripts). A caixa "Lembrar a chave neste navegador", desmarcada por padrão e com o aviso da
+auditoria ao lado, grava em `chrome.storage.local`. Na atualização, uma chave gravada pela 0.1/0.2 sem essa escolha é
+movida para a memória e a pessoa é avisada. Alternativa descartada: só uma variável no painel (perderia a chave a cada
+vez que o painel fecha, cansativo com leitor de tela) — `storage.session` também não grava em disco.
+
+## D-012 · Arquivo enviado pela File API é apagado ao final (16/12/2026)
+Após análise concluída, falha ou cancelamento, o painel chama `DELETE files/<id>`. Se falhar, avisa que o arquivo expira
+em cerca de 48 h. O Videle não promete apagar outros dados do provedor (políticas do Google).
+
+## D-013 · Documentação como fonte única no repositório (16/12/2026)
+Contexto: auditoria v1.2 (AUD-001 a AUD-004). Requisitos VID-001 a VID-042 e estado real ficam em
+`docs/ESPECIFICACAO.md` §12; pendências e prioridades em `docs/PLANO.md`. Os `.docx` de concepção e a auditoria são
+histórico, fora do git. Recursos P1/P2 da auditoria (sincronizar, pausar e perguntar, feedback) estão registrados como
+**propostos**; nenhum texto público pode tratá-los como existentes.
