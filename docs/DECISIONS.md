@@ -2,6 +2,13 @@
 
 Formato: contexto → decisão → alternativas → consequências. Decisões marcadas **(a confirmar)** aguardam Ani.
 
+## D-019 · Fonte como lista com escolha automática; diagnóstico da página (16/12/2026, teste de Ani na DIO)
+Ani: a fonte em botões de opção começava sempre em "YouTube público" e falhava na primeira tentativa em plataformas
+de curso; pediu lista de seleção ou detecção pela página. Decisão: `<select>` com escolha automática a cada conexão
+(YouTube > vídeo da página com chave > legendas/transcrição sem chave), anunciada; troca manual vale até a próxima
+conexão. Na DIO o player não foi encontrado e não temos acesso à aula: em vez de adivinhar, botão "Copiar
+diagnóstico da página" (só domínios e contagens) e busca de iframes também em shadow DOM.
+
 ## D-018 · Player em shadow DOM e transcrição da página como fonte local (16/12/2026, teste de Ani na Stack)
 Na Stack o painel dizia "Não encontrei nenhum vídeo": o player (estilo media-chrome/Mux) fica em shadow DOM, que
 `querySelectorAll('video')` não alcança. Decisão: procurar `<video>` percorrendo shadow roots, com

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3 — 16/12/2026 (fonte automática, diagnóstico, teste na DIO)
+- Corrigido (erro da 0.4.2): em páginas com ícones SVG, como YouTube e DIO, a procura do vídeo falhava inteira e o Videle dizia "Não encontrei o player de vídeo nesta página". A busca em shadow DOM agora ignora elementos que não são HTML.
+- A fonte do conteúdo virou uma lista (caixa de combinação) e o Videle escolhe a mais adequada ao conectar: YouTube quando a página é ou embute um vídeo do YouTube; com chave do Gemini, o vídeo da página (arquivo do player ou captura); sem chave, legendas ou transcrição da página. Anuncia a escolha; se a pessoa trocar, o Videle não muda mais sozinho até a próxima conexão.
+- O Videle procura também quadros (iframe) dentro de shadow DOM, que antes passavam despercebidos e não geravam o botão "Permitir acesso ao player".
+- Novo botão "Copiar diagnóstico da página": copia só domínios e contagens (quadros, vídeos, shadow DOM, canvas), nada do conteúdo, para ajudar a descobrir por que um player não é encontrado.
+- Na fonte "Vídeo que está tocando nesta página" sem acesso ao player, "Analisar vídeo" agora mostra e indica o botão Capturar enquanto toca.
+- Aviso quando a sessão aberta é de outro vídeo (antes a transcrição da aula anterior continuava na tela sem aviso).
+
 ## 0.4.2 — 16/12/2026 (aula da Stack: player em shadow DOM e transcrição da página)
 - Corrigido: na aula da Stack o Videle dizia "Não encontrei nenhum vídeo nesta página". Players como o da Stack/Circle escondem o `<video>` dentro de shadow DOM; agora o Videle procura lá também (inclusive em shadow DOM fechado, pela API `chrome.dom`). Testado no Chrome com um player simulado assim; falta conferir na Stack real.
 - A fonte "Somente legendas" virou "Somente legendas ou transcrição da página": usa as legendas do player e, se não houver, lê a transcrição que a plataforma mostra na página (linhas com tempo e texto, como o painel Transcrição da Stack). Local, nada é enviado.
