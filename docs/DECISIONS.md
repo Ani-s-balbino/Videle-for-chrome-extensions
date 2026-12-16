@@ -76,6 +76,15 @@ Contexto: auditoria v1.2 (AUD-001 a AUD-004). Requisitos VID-001 a VID-042 e est
 histórico, fora do git. Recursos P1/P2 da auditoria (sincronizar, pausar e perguntar, feedback) estão registrados como
 **propostos**; nenhum texto público pode tratá-los como existentes.
 
+## D-016 · Analisar qualquer vídeo da página: arquivo do player, depois captura da aba (16/12/2026, escolha de Ani)
+Ani escolheu "os dois, nessa ordem". Primeiro, se o `<video>` usa um arquivo http(s) direto, o painel pede a permissão
+do domínio do arquivo no clique, pede consentimento, baixa (cookies só do próprio site, como o player) e envia como um
+arquivo local. Se não houver arquivo único (HLS/DASH, blob:, MediaSource) ou o download falhar, o painel oferece
+"Capturar enquanto toca": `chrome.tabCapture` no próprio painel, sem offscreen; 640 px e 2 qps em WebM; o áudio volta
+para a pessoa por AudioContext; a gravação pausa com o vídeo e fica só na memória; consentimento antes do envio pela
+File API, apagado ao final (D-012). Nova permissão `tabCapture`. Não contorna DRM. Alternativas descartadas: só captura
+(lenta quando há arquivo) e só arquivo (falha na maior parte das plataformas de curso).
+
 ## D-015 · Conexão com vídeos de plataformas e players em iframe (16/12/2026, falha relatada por Ani na Stack)
 Com `openPanelOnActionClick` o painel não recebia o endereço da aba e a conexão parava antes de pedir a permissão.
 Agora o ícone, o atalho e o menu de contexto passam pelo service worker (`action.onClicked`, `contextMenus.onClicked`),

@@ -34,7 +34,7 @@ export interface Coverage {
   notes: string[];
 }
 
-export type SessionSource = 'youtube' | 'file' | 'captions';
+export type SessionSource = 'youtube' | 'file' | 'captions' | 'page';
 export type SessionStatus = 'idle' | 'ready' | 'consent' | 'processing' | 'partial' | 'done' | 'error';
 
 export interface VideoSession {

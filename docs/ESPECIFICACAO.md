@@ -33,7 +33,8 @@ usamos documento offscreen (ele é encerrado após 30 s sem áudio, o que descar
 | `tts` | Voz do sistema via `chrome.tts` (no Windows, as vozes instaladas que o Chrome expõe; o Videle não fala com SAPI 5 diretamente). |
 | `activeTab` | Acesso temporário à aba ao clicar no ícone, usar o atalho ou um item do menu de contexto. O service worker guarda o endereço da aba em `chrome.storage.session` (memória) para o painel, que sem a permissão `tabs` não o enxerga (D-015). |
 | `contextMenus` | Itens "Conectar o Videle ao vídeo desta página" e "Abrir o Videle" no menu de contexto da página (tecla Aplicação, Shift+F10, botão direito), pedido de Ani para acesso por teclado e leitor de tela. Não lê o conteúdo da página. |
-| `optional_host_permissions: <all_urls>` | Pedido **por domínio**, no clique em "Conectar ao vídeo" (site da aba) e em "Permitir acesso ao player" (domínio do iframe do player); nada é concedido na instalação. O vídeo é procurado em todos os quadros (`allFrames`) e o `video-bridge` é injetado só no quadro escolhido. |
+| `tabCapture` | "Capturar enquanto toca": grava a aba do vídeo, só depois do clique e só na memória do painel; o envio ao Gemini pede consentimento (D-016). O Chrome só permite depois que a pessoa abriu o Videle naquela aba. |
+| `optional_host_permissions: <all_urls>` | Pedido **por domínio**, no clique em "Conectar ao vídeo" (site da aba) e em "Permitir acesso ao player" (domínio do iframe do player) e em "Analisar vídeo" com a fonte da página (domínio do arquivo do player); nada é concedido na instalação. O vídeo é procurado em todos os quadros (`allFrames`) e o `video-bridge` é injetado só no quadro escolhido. |
 | `host_permissions: https://generativelanguage.googleapis.com/*` | Chamadas ao Gemini (somente após consentimento). |
 
 CSP de páginas da extensão: `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` (WASM do Phonon).
@@ -237,7 +238,9 @@ na primeira versão). Nenhum item "Proposto" deve ser descrito como existente em
 | YouTube público (URL) | Suportada com limitações; Gemini real pendente | URL enviada ao Gemini após consentimento. Privados, restritos, ao vivo e de membros não são presumidos compatíveis. |
 | Legendas da página (text tracks) | Suportada (teste local) | Sem IA e sem audiodescrição; depende de a página expor as legendas. |
 | Arquivo local (MP4 e outros que o Gemini aceita) | Suportada com limitações; Gemini real pendente | Até 20 MB inline; acima, File API (apagado ao final). Codecs dependem do Gemini. |
-| Player HTML5 em plataformas acadêmicas (LMS) | Experimental | Controle do player (tempo, seek, legendas) funciona se o `<video>` estiver acessível; análise do conteúdo precisa de URL do YouTube ou arquivo. Validar cada plataforma. |
+| Player HTML5 em plataformas acadêmicas (LMS) | Experimental | Controle do player (tempo, seek, legendas) funciona se o `<video>` estiver acessível, inclusive em iframe com permissão do domínio. Análise: arquivo do player quando ele é direto; senão, captura da aba em tempo real. Validar cada plataforma. |
+| Arquivo do player (fonte da página) | Experimental (teste local) | `currentSrc` http(s) que não seja HLS/DASH; baixado com a permissão do domínio e os cookies do próprio site; limite de 2 GB. |
+| Captura da aba (fonte da página) | Experimental (teste local) | Tempo real; tempos relativos ao início do vídeo; mudar o ponto ou a velocidade durante a captura desloca os tempos (avisado na cobertura). Grava a aba inteira, não só o player. |
 | Instagram, TikTok | Experimental, não testada | Mudanças de DOM e restrições de mídia; sem promessa de suporte. |
 | Players com DRM ou proteção | Não suportada | O Videle não contorna DRM, paywall nem controles de acesso. |
 

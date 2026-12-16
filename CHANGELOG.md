@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 16/12/2026 (analisar qualquer vídeo da página, escolha de Ani)
+- Nova fonte "Vídeo que está tocando nesta página", em duas formas, nessa ordem:
+  - Arquivo do player: se o `<video>` usa um arquivo direto, o Videle pede a permissão do domínio do arquivo, baixa e envia ao Gemini (com consentimento). Streaming em partes (HLS/DASH) não tem arquivo único.
+  - Capturar enquanto toca: grava som e imagem da aba (640 px, 2 quadros por segundo) enquanto o vídeo toca do início ao fim, pausando junto com o vídeo; o som continua audível. Ao terminar, pede consentimento e envia a gravação. Funciona mesmo sem acesso ao player (a pessoa controla o vídeo). DRM aparece em preto.
+- Nova permissão `tabCapture` (D-016).
+
 ## 0.3.1 — 16/12/2026 (conexão com vídeos de plataformas de aula)
 - Corrigido: "Conectar ao vídeo" falhava com "Não consigo acessar esta aba" quando o painel não recebia o endereço da aba (caso da aula na Stack/Circle).
 - O ícone, o atalho Alt+Shift+V e o menu de contexto agora entregam ao painel o endereço da aba (guardado só na memória do Chrome).

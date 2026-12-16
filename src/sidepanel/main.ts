@@ -12,6 +12,8 @@ import {
   toTxt,
   toVtt,
 } from '../export/formats';
+import { classifyDirectSrc, DirectFileError, fetchVideoFile } from '../capture/direct-file';
+import { CaptureError, startTabRecording, type TabRecording } from '../capture/tab-recorder';
 import { PhononEngine } from '../phonon/engine';
 import { AnalysisValidationError, extractJson, validateAnalysis } from '../providers/analysis-schema';
 import { ANALYSIS_TIMEOUT_MS, CHAT_TIMEOUT_MS, INLINE_LIMIT_BYTES } from '../providers/config';
@@ -148,6 +150,8 @@ function currentYoutubeId(): string | null {
 let knownTabs: Record<string, { url: string; frameUrl?: string }> = {};
 /** Aba ativa desta janela, mantida em memória para o clique em Conectar não precisar de await antes do pedido de permissão. */
 let activeTabId: number | undefined;
+/** Aba do vídeo conectado (pode diferir da aba ativa se a pessoa trocar de aba). */
+let connectedTabId: number | undefined;
 let activeTabUrl: string | undefined;
 /** Origens de quadros (iframes) que precisam de permissão para achar o player. */
 let pendingFrameOrigins: string[] = [];
@@ -242,6 +246,7 @@ async function attachToFrames(tabId: number, frames: FrameProbe[]) {
   }
   port?.disconnect();
   port = chrome.tabs.connect(tabId, { name: PORT_NAME, frameId: target.frameId });
+  connectedTabId = tabId;
   port.onMessage.addListener(onTabMessage);
   port.onDisconnect.addListener(onDisconnected);
   announcer.say(target.frameId === 0 ? 'Conectado. Procurando vídeos na página.' : 'Conectado ao player dentro da página.');
@@ -291,6 +296,12 @@ async function handlePendingConnect(p: { tabId: number; at: number }) {
 
 function onDisconnected() {
   port = null;
+  if (recording) {
+    recording.cancel();
+    recording = null;
+    setCapturing(false);
+    announcer.say('A captura foi descartada porque a conexão com o vídeo caiu.');
+  }
   player = null;
   scheduler.stop();
   updateAdButton();
@@ -317,6 +328,7 @@ function onTabMessage(raw: unknown) {
       player = msg.state;
       playerAt = performance.now();
       scheduler.onState(msg.state);
+      if (recording) onCaptureState(msg.state);
       // Se a pessoa mudar o ponto durante a pergunta, o trecho em foco acompanha (com o vídeo pausado).
       if (askFocus && msg.state.paused && Math.abs(msg.state.currentMs - askFocus.centerMs) > SEEK_THRESHOLD_MS) {
         askFocus = { centerMs: msg.state.currentMs };
@@ -333,7 +345,7 @@ function onTabMessage(raw: unknown) {
       break;
     case 'error': {
       const text = {
-        'no-video': 'Não encontrei nenhum vídeo nesta página. Se o vídeo estiver dentro de outro quadro ou protegido, o Videle não consegue acessá-lo.',
+        'no-video': 'Não encontrei nenhum vídeo nesta página. Se o vídeo estiver num quadro de outro site, use Permitir acesso ao player. Se ainda assim não aparecer, escolha a fonte "Vídeo que está tocando nesta página" e use Capturar enquanto toca.',
         'not-selected': 'Escolha um vídeo primeiro.',
         'play-blocked': 'O site não permitiu retomar o vídeo automaticamente. Use o player para continuar.',
         'no-tracks': 'Este vídeo não oferece legendas acessíveis à extensão.',
@@ -379,7 +391,7 @@ function updateVideoInfo() {
 }
 
 // ---------- Fonte e análise ----------
-function source(): 'youtube' | 'file' | 'captions' {
+function source(): 'youtube' | 'file' | 'captions' | 'page' {
   return (document.querySelector<HTMLInputElement>('input[name=source]:checked')?.value as never) ?? 'youtube';
 }
 
@@ -387,7 +399,17 @@ function updateSourceHelp() {
   const yt = currentYoutubeId();
   const s = source();
   $('file-row').hidden = s !== 'file';
+  $('capture-row').hidden = s !== 'page';
   const help = $('source-help');
+  if (s === 'page') {
+    const v = selectedVideo();
+    if (!port || !v) help.textContent = 'Sem conexão com o player. Conecte o Videle ao vídeo desta página; se não for possível, Capturar enquanto toca grava a aba e você controla o vídeo (volte ao início, dê o play e pare ao final). Nada é enviado sem seu consentimento.';
+    else if (classifyDirectSrc(v.src) === 'file')
+      help.textContent = `O player usa um arquivo direto (${new URL(v.src as string).hostname}). Analisar vídeo baixa esse arquivo e o envia ao Gemini, com seu consentimento. Se não der, use Capturar enquanto toca.`;
+    else
+      help.textContent = 'Este player não oferece um arquivo único (streaming em partes ou protegido). Use Capturar enquanto toca: o vídeo volta ao início, o Videle grava som e imagem da aba enquanto ele toca e, ao final, pede seu consentimento antes de enviar ao Gemini. Leva o tempo do vídeo; vídeos com proteção (DRM) ficam em preto.';
+    return;
+  }
   if (s === 'youtube') help.textContent = yt ? 'O endereço público do vídeo será enviado ao Gemini, que acessa o vídeo diretamente. Vídeos privados ou não listados podem falhar.' : 'A aba conectada não é um vídeo do YouTube. Escolha outra fonte.';
   else if (s === 'file') help.textContent = `O arquivo será enviado ao Gemini. Arquivos acima de 20 MB são enviados pela File API do Google.`;
   else help.textContent = 'Usa só as legendas que a página oferece. Nada é enviado; não há audiodescrição nesta opção.';
@@ -407,9 +429,31 @@ function setAnalyzing(on: boolean) {
   $<HTMLButtonElement>('analyze').setAttribute('aria-disabled', String(on));
 }
 
-async function analyze() {
+/** Mídia já obtida (captura) ou a obter (arquivo do player) para a fonte "Vídeo que está tocando nesta página". */
+interface PageMedia {
+  blob?: Blob;
+  fetchSrc?: string;
+  offsetMs: number;
+  notes: string[];
+  method: string;
+}
+
+async function analyze(preset?: PageMedia) {
   if (analysisController) return announcer.say('Uma análise já está em andamento.');
-  const s = source();
+  const s = preset ? 'page' : source();
+  let media = preset;
+  if (s === 'page' && !media) {
+    const v = selectedVideo();
+    if (!port || !v) return announcer.say('Conecte o Videle ao vídeo desta página primeiro.');
+    if (classifyDirectSrc(v.src) !== 'file' || !v.src) {
+      $('capture-row').hidden = false;
+      return announcer.say('Este player não oferece um arquivo de vídeo direto. Use o botão Capturar enquanto toca.');
+    }
+    // Primeira chamada do clique: o Chrome exige o gesto da pessoa para pedir a permissão do domínio do arquivo.
+    const granted = await chrome.permissions.request({ origins: [originPattern(v.src)] }).catch(() => false);
+    if (!granted) return announcer.say('Sem a permissão do domínio do arquivo não dá para baixá-lo. Você pode usar Capturar enquanto toca.');
+    media = { fetchSrc: v.src, offsetMs: 0, notes: [], method: 'Gemini via arquivo do player' };
+  }
   if (s === 'captions') {
     if (!port) return announcer.say('Conecte o Videle ao vídeo da aba primeiro.');
     announcer.say('Lendo legendas da página.');
@@ -421,7 +465,12 @@ async function analyze() {
   let file: File | undefined;
   const title =
     s === 'file' ? ($<HTMLInputElement>('file-input').files?.[0]?.name ?? '').replace(/\.[^.]+$/, '') : selectedVideo()?.title || pageTitle;
-  if (s === 'youtube') {
+  if (media) {
+    input = { kind: 'inline', mimeType: 'video/mp4', base64: '' };
+    describeData = media.fetchSrc
+      ? `O arquivo de vídeo que o player desta página usa (servidor ${new URL(media.fetchSrc).hostname}), com imagem e áudio. O Videle baixa o arquivo e o envia.`
+      : `A gravação da aba feita agora (${spokenTime(captureDurationMs)}, ${((media.blob?.size ?? 0) / 1024 / 1024).toFixed(1)} MB): imagem e som da aba inteira enquanto o vídeo tocava, incluindo o que mais aparecia na página.`;
+  } else if (s === 'youtube') {
     const id = currentYoutubeId();
     if (!id) return announcer.say('A aba conectada não é um vídeo público do YouTube. Conecte o Videle a um vídeo do YouTube ou escolha outra fonte.');
     input = { kind: 'youtube', url: `https://www.youtube.com/watch?v=${id}` };
@@ -452,6 +501,23 @@ async function analyze() {
   const opts = { apiKey, signal: controller.signal, timeoutMs: ANALYSIS_TIMEOUT_MS };
   let uploadedName = '';
   try {
+    if (media?.fetchSrc) {
+      announcer.say('Baixando o arquivo do player.');
+      let lastPct = -1;
+      const blob = await fetchVideoFile(media.fetchSrc, {
+        signal: controller.signal,
+        onProgress: (got, total) => {
+          const pct = total ? Math.floor((got / total) * 10) * 10 : -1;
+          if (pct > lastPct) {
+            lastPct = pct;
+            announcer.progress(`Download: ${pct} por cento.`);
+          }
+        },
+      });
+      file = new File([blob], 'video-do-player', { type: blob.type || 'video/mp4' });
+    } else if (media?.blob) {
+      file = new File([media.blob], 'captura-da-aba.webm', { type: media.blob.type || 'video/webm' });
+    }
     if (file) {
       if (file.size <= INLINE_LIMIT_BYTES) {
         announcer.say('Preparando o arquivo.');
@@ -473,11 +539,19 @@ async function analyze() {
       `Analise o vídeo "${title.slice(0, 200)}"${durationMs ? ` (duração ${formatMs(durationMs)})` : ''}.`,
       opts,
     );
-    const result = validateAnalysis(extractJson(text), durationMs, s === 'youtube' ? 'Gemini via URL do YouTube' : 'Gemini via arquivo');
+    const result = validateAnalysis(
+      extractJson(text),
+      durationMs,
+      media ? media.method : s === 'youtube' ? 'Gemini via URL do YouTube' : 'Gemini via arquivo',
+    );
+    if (media) {
+      if (media.offsetMs) shiftResult(result, media.offsetMs);
+      result.coverage.notes.push(...media.notes);
+    }
     session = {
       id: newId('ses'),
       generation: scheduler.generationId,
-      pageUrl: s === 'youtube' ? pageUrl : '',
+      pageUrl: s === 'youtube' || s === 'page' ? pageUrl : '',
       title: title || 'Vídeo sem título',
       durationMs,
       source: s,
@@ -500,7 +574,10 @@ async function analyze() {
         (result.rejected ? ` ${result.rejected} itens inválidos foram descartados.` : ''),
     );
   } catch (e) {
-    if (e instanceof GeminiError || e instanceof AnalysisValidationError) announcer.say(e.message);
+    if (e instanceof DirectFileError) {
+      $('capture-row').hidden = false;
+      announcer.say(e.code === 'aborted' ? e.message : `${e.message} Você pode usar Capturar enquanto toca.`);
+    } else if (e instanceof GeminiError || e instanceof AnalysisValidationError) announcer.say(e.message);
     else announcer.say('A análise falhou por um erro inesperado. O que já existia foi mantido.');
   } finally {
     analysisController = null;
@@ -510,6 +587,94 @@ async function analyze() {
       announcer.say('Não foi possível apagar do Google o arquivo enviado. Ele expira sozinho em cerca de 48 horas.');
     }
   }
+}
+
+function shiftResult(r: { segments: Segment[]; chapters: { startMs: number; endMs?: number }[]; coverage: { analyzedFromMs: number; analyzedToMs: number } }, offsetMs: number) {
+  for (const x of [...r.segments, ...r.chapters]) {
+    x.startMs += offsetMs;
+    if (x.endMs !== undefined) x.endMs += offsetMs;
+  }
+  r.coverage.analyzedFromMs += offsetMs;
+  r.coverage.analyzedToMs += offsetMs;
+}
+
+// ---------- Captura da aba (D-016) ----------
+let recording: TabRecording | null = null;
+let captureDurationMs = 0;
+let capture: { notes: Set<string>; started: boolean; lastMs: number; lastAt: number } | null = null;
+
+function setCapturing(on: boolean) {
+  $('capture-start').hidden = on;
+  $('capture-stop').hidden = !on;
+  $('capture-cancel').hidden = !on;
+}
+
+async function startCapture() {
+  if (recording || analysisController) return announcer.say('Já existe uma captura ou análise em andamento.');
+  const tabId = port ? connectedTabId : activeTabId;
+  if (tabId == null) return announcer.say('Não encontrei a aba do vídeo.');
+  if (port) send({ kind: 'pause' });
+  try {
+    recording = await startTabRecording(tabId);
+  } catch (e) {
+    return announcer.say(e instanceof CaptureError ? e.message : 'Não foi possível capturar a aba.');
+  }
+  setCapturing(true);
+  if (!port) {
+    // Sem acesso ao player (ex.: quadro protegido): grava direto e a pessoa controla o vídeo.
+    capture = { notes: new Set(['Captura sem acesso ao player: os tempos contam do início da gravação']), started: true, lastMs: 0, lastAt: 0 };
+    return announcer.say('Capturando a aba agora, sem acesso ao player. Volte o vídeo ao início e dê o play; quando terminar, acione Parar captura e analisar.');
+  }
+  recording.pause();
+  capture = { notes: new Set(), started: false, lastMs: 0, lastAt: 0 };
+  send({ kind: 'seek', ms: 0 });
+  send({ kind: 'play' });
+  announcer.say('Capturando. O vídeo voltou ao início e vai tocar até o fim; a gravação pausa junto com o vídeo. Ao terminar, ou em Parar captura e analisar, peço seu consentimento antes de enviar.');
+}
+
+function onCaptureState(st: PlayerState) {
+  if (!recording || !capture) return;
+  const now = performance.now();
+  if (!capture.started) {
+    // Só começa a contar quando o vídeo realmente tocar a partir do início.
+    if (!st.paused && st.currentMs < 1500) {
+      capture.started = true;
+      recording.resume();
+    }
+  } else {
+    const expected = capture.lastMs + (st.paused ? 0 : (now - capture.lastAt) * st.rate);
+    if (Math.abs(st.currentMs - expected) > SEEK_THRESHOLD_MS * 2) capture.notes.add('O ponto do vídeo mudou durante a captura; os tempos depois disso podem estar deslocados');
+    if (st.paused || st.ended) recording.pause();
+    else recording.resume();
+  }
+  if (st.rate !== 1) capture.notes.add('Parte da captura tocou em velocidade diferente de 1x; os tempos podem estar deslocados');
+  capture.lastMs = st.currentMs;
+  capture.lastAt = now;
+  if (st.ended && capture.started) void stopCapture();
+}
+
+async function stopCapture() {
+  if (!recording || !capture) return;
+  const rec = recording;
+  const notes = [...capture.notes, 'Análise feita a partir da gravação da aba (imagem em baixa resolução)'];
+  recording = null;
+  capture = null;
+  captureDurationMs = rec.elapsedMs();
+  const blob = await rec.stop();
+  setCapturing(false);
+  send({ kind: 'pause' });
+  if (!blob.size || captureDurationMs < 1000) return announcer.say('A captura ficou vazia. Verifique se o vídeo chegou a tocar.');
+  announcer.say(`Captura concluída: ${spokenTime(captureDurationMs)} gravados.`);
+  await analyze({ blob, offsetMs: 0, notes, method: 'Gemini via captura da aba' });
+}
+
+function cancelCapture() {
+  if (!recording) return;
+  recording.cancel();
+  recording = null;
+  capture = null;
+  setCapturing(false);
+  announcer.say('Captura descartada. Nada foi enviado.');
 }
 
 function buildCaptionSession(cues: { startMs: number; endMs: number; text: string }[], language: string) {
@@ -969,6 +1134,9 @@ async function init() {
   });
   document.querySelectorAll('input[name=source]').forEach((r) => r.addEventListener('change', updateSourceHelp));
   $('analyze').addEventListener('click', () => void analyze());
+  $('capture-start').addEventListener('click', () => void startCapture());
+  $('capture-stop').addEventListener('click', () => void stopCapture());
+  $('capture-cancel').addEventListener('click', cancelCapture);
   $('cancel-analysis').addEventListener('click', () => {
     analysisController?.abort();
     announcer.say('Cancelando a análise.');

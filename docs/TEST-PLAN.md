@@ -44,6 +44,11 @@ Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` c
   permissão o vídeo do iframe foi encontrado (título, duração, legendas, tempo); o pedido vindo do menu de contexto
   conectou sozinho; nenhum erro. Não testado: o diálogo real de permissão do Chrome (o Playwright não o mostra), a
   plataforma Stack de verdade e o NVDA.
+- Fonte da página 0.4.0 (16/12/2026, vídeo local de teste, Gemini simulado): ajuda reconheceu arquivo direto;
+  consentimento citou o servidor do arquivo; o arquivo foi baixado e enviado inline como video/mp4; análise concluída.
+  "Capturar enquanto toca" voltou o vídeo ao início e tocou, gravou ~5 s, pediu consentimento citando a gravação da aba,
+  enviou WebM; cobertura registrou "captura da aba"; nenhum erro. Não testado: plataforma real, o pedido de captura no
+  Chrome normal (o teste usou o aceite automático), vídeos longos e o NVDA.
 
 ## Pendentes
 | Grupo | Cenários mínimos | Precisa de |
