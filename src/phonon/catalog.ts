@@ -6,9 +6,9 @@
  * amostras em samples/40m/pt/pt-br/<gênero>/<n>_<nome>_<id>/. Todas as três trazem o
  * embedding "ba7a5a45@300", o mesmo que o config do modelo declara em embeddings_ext.
  *
- * Lira: arquivo que Ani já tinha (phonon-Voices-and-pacages/phonon-voices/voices/Lira.safetensors),
- * copiado a pedido dela. Mesmo embedding ba7a5a45@300 (compatível com o modelo), mas NÃO aparece no
- * catálogo oficial (sha256 a13e6227…): origem, idioma de gravação, gênero e licença não confirmados.
+ * Lira: voz própria de Ani, criada por ela no desenho de voz do Phonon e baixada localmente
+ * (original em phonon-Voices-and-pacages/phonon-voices/voices/Lira.safetensors). Por isso não está
+ * no catálogo público. Mesmo embedding ba7a5a45@300, compatível com o modelo.
  */
 export const BUNDLED_MODEL = {
   repo: 'gradium/phonon-40m-pt',
@@ -26,10 +26,10 @@ export interface CatalogVoice {
   id: string;
   name: string;
   locale: string;
-  /** null quando não confirmado pela origem. */
+  /** null quando não informado. */
   gender: 'feminina' | 'masculina' | null;
   file: string;
-  /** false para arquivos locais sem origem confirmada no catálogo oficial. */
+  /** true para vozes do catálogo público da Gradium; false para vozes próprias. */
   official: boolean;
 }
 

@@ -47,8 +47,8 @@ npm test           # testes unitários
 ### Phonon local
 
 O runtime (`phonon-tts`, MIT/Apache-2.0) e o modelo **Phonon 40m pt** (Gradium, CC BY-NC 4.0, uso não comercial)
-vão dentro da extensão, com as vozes Isadora (padrão), Rafaela e Kaua do catálogo oficial e a voz Lira (arquivo local de
-Ani; origem e licença não confirmadas). Fonte única: `src/phonon/catalog.ts`.
+vão dentro da extensão, com as vozes Isadora (padrão), Rafaela e Kaua do catálogo oficial e a voz Lira (voz própria de
+Ani, criada no desenho de voz do Phonon). Fonte única: `src/phonon/catalog.ts`.
 
 - Os arquivos ficam em `public/models/phonon/pt/` (`config.json`, `tokenizer.json`, `model.q8.gguf`, `voices/*.safetensors`)
   e **não vão para o git** (`.gitignore`). Quem clonar o código precisa colocá-los ali antes do `npm run build`; o build

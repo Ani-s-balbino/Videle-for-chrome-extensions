@@ -257,7 +257,7 @@ interface Prepared {
 }
 
 export function voiceLabel(v: CatalogVoice): string {
-  if (!v.official) return `${v.name} (voz local, origem não confirmada)`;
+  if (!v.official) return `${v.name} (voz própria, criada no Phonon)`;
   return `${v.name} (${v.locale}, voz ${v.gender})`;
 }
 

@@ -41,7 +41,7 @@ para uma pessoa cega configurar. Consequências: pacote ~94 MB; a licença CC BY
 comercial do pacote; os pesos ficam fora do git. Carregamento sob demanda, instância única reaproveitada, `dispose` ao
 trocar de motor. Reprodução por `stream()` no `PcmPlayer` compartilhado (primeira fala em ~0,5 s após carregar, contra
 esperar a frase inteira com `synthWav`). O fluxo de arquivos do usuário continua como opção avançada.
-Voz Lira: incluída a pedido de Ani; embedding compatível (ba7a5a45@300), mas fora do catálogo oficial; origem e licença a confirmar.
+Voz Lira: voz própria de Ani, criada no desenho de voz do Phonon (por isso fora do catálogo público); embedding compatível (ba7a5a45@300).
 
 ## D-009 · Atalho e menu de contexto para abrir o painel (16/12/2026, pedido de Ani)
 Atalho `_execute_action` (padrão Alt+Shift+V; Chrome e NVDA não usam essa combinação; alterável em
