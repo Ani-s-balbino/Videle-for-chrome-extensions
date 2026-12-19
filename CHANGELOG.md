@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.10 — 19/12/2026 (audiodescrição sem espera; sob demanda com o vídeo tocando)
+- Audiodescrição automática (pausar e descrever): o vídeo pausava e a fala demorava muito a começar, porque a voz só era gerada na hora (Gemini TTS ou Phonon). Agora o Videle gera antes a voz das 2 próximas descrições (até 45 s adiante); quando o vídeo chega nelas, a fala começa na hora. Também no modo sob demanda, para Descrever agora.
+- Descrever agora ao vivo (sem análise): no modo Somente sob demanda o vídeo continua tocando enquanto a descrição é feita e falada (pedido de Ani); só o modo Pausar o vídeo e descrever pausa.
+- Apertar Descrever agora de novo enquanto descreve não cancela mais (antes cancelava e deixava o vídeo pausado): avisa há quantos segundos está descrevendo. Para cancelar, Parar voz, que também devolve o play.
+- Descrição ao vivo mais rápida: imagem menor (960 px) e raciocínio curto no Gemini.
+- Diagnóstico da página: nova linha "Voz" com o motor e a voz, o estado da audiodescrição, quantas descrições há na sessão e quanto tempo levaram a última descrição ao vivo (Gemini e voz) e a última fala.
+
 ## 0.4.9 — 19/12/2026 (nome da guia)
 - A guia "Descritiva" dos resultados passou a se chamar "Transcrição descritiva", para não confundir com Audiodescrição (escolha de Ani). As guias ficam: Transcrição, Audiodescrição, Transcrição descritiva, Índice e Chat.
 

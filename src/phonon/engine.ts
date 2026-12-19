@@ -212,12 +212,40 @@ export class PhononEngine implements SpeechEngine {
     };
   }
 
+  /** Voz já gerada (pré-geração), por voz e texto. Poucas entradas: só as próximas descrições. */
+  private warmed = new Map<string, Promise<Float32Array | null>>();
+
+  async warm(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void> {
+    const tts = this.tts;
+    if (!tts || signal.aborted) return;
+    const voice = this.voiceIds.includes(opts.voiceId) ? opts.voiceId : this.voiceIds[0];
+    const key = `${voice}|${text}`;
+    if (this.warmed.has(key)) return;
+    if (this.warmed.size >= 8) this.warmed.delete(this.warmed.keys().next().value as string);
+    const p = tts.synth(text, { voice }).then(
+      (pcm) => (this.tts === tts ? pcm : null),
+      () => null,
+    );
+    this.warmed.set(key, p);
+    await p;
+  }
+
   async speak(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void> {
     const tts = this.tts;
     if (!tts) throw new Error('Phonon não está carregado. Abra Configurações, Phonon local, e use Carregar.');
     if (signal.aborted) throw abortError();
     const voice = this.voiceIds.includes(opts.voiceId) ? opts.voiceId : this.voiceIds[0];
     const { player } = this.deps;
+    const ready = this.warmed.get(`${voice}|${text}`);
+    if (ready) {
+      const pcm = await ready;
+      if (signal.aborted) throw abortError();
+      if (pcm && this.tts === tts) {
+        player.enqueue(pcm, tts.sampleRate, opts.volume, 1);
+        await player.waitUntilDone(signal);
+        return;
+      }
+    }
     try {
       for await (const pcm of tts.stream(text, { voice, signal })) {
         if (signal.aborted || this.tts !== tts) break;

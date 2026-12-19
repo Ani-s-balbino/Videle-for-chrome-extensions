@@ -5,7 +5,7 @@
  */
 import { CaptureError, streamIdFor } from './tab-recorder';
 
-export const FRAME_MAX_WIDTH = 1280;
+export const FRAME_MAX_WIDTH = 960;
 
 /** Precisa ser a primeira chamada assíncrona do clique (mesma regra do Chrome que a captura da aba). */
 export async function grabTabFrame(tabId: number): Promise<Blob> {

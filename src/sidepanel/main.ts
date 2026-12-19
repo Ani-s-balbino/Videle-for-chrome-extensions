@@ -103,8 +103,14 @@ const phononEngine = new PhononEngine();
 const geminiEngine = new GeminiTtsEngine(getApiKey, () => prefs.ttsModel, () => (consents.tts as ConsentToken & { purpose: 'tts' }) ?? null);
 const engines: Record<EngineId, SpeechEngine> = { chrome: chromeEngine, gemini: geminiEngine, phonon: phononEngine };
 
+/** Quanto a última audiodescrição levou do pedido até terminar de falar, para o diagnóstico. */
+let lastSpeakTiming = '';
 const scheduler = new DescriptionScheduler({
-  speak: (text, signal) => engines[prefs.voice.engine].speak(text, prefs.voice, signal),
+  speak: async (text, signal) => {
+    const t0 = performance.now();
+    await engines[prefs.voice.engine].speak(text, prefs.voice, signal);
+    lastSpeakTiming = `${((performance.now() - t0) / 1000).toFixed(1)} s do pedido ao fim da fala (${text.length} caracteres)`;
+  },
   pauseVideo: () => send({ kind: 'pause' }),
   playVideo: () => send({ kind: 'play' }),
   now: () => performance.now(),
@@ -115,6 +121,11 @@ const scheduler = new DescriptionScheduler({
     if (seg) document.querySelector(`[data-segment="${seg.id}"]`)?.classList.add('speaking');
   },
   onError: (e) => announcer.say(`A voz falhou: ${(e as Error).message}. A audiodescrição continua disponível em texto.`),
+  warm: (text, signal) => {
+    const engine = engines[prefs.voice.engine];
+    if (!engine.warm || (engine.remote && !consents.tts)) return;
+    void engine.warm(text, prefs.voice, signal).catch(() => undefined);
+  },
 });
 
 /** Antes de falar com motor remoto, garantir consentimento próprio (RN-001). */
@@ -200,7 +211,7 @@ interface FrameProbe {
   movedFrames?: number;
 }
 /** Versão do código do painel, conferida com o manifesto no diagnóstico. */
-const PANEL_VERSION = '0.4.9';
+const PANEL_VERSION = '0.4.10';
 /** Resultado da última procura nos quadros, para o diagnóstico. */
 let lastProbe: FrameProbe[] = [];
 
@@ -227,6 +238,8 @@ function diagnosticText(): string {
     );
   }
   lines.push(`Conectado ao player: ${port ? 'sim' : 'não'}; vídeos vistos pelo player: ${videos.length}; legendas no player: ${videos.some((v) => v.hasTextTracks) ? 'sim' : 'não'}`);
+  const eng = engines[prefs.voice.engine];
+  lines.push(`Voz: ${eng.label}${prefs.voice.voiceId ? ` (${prefs.voice.voiceId})` : ''}; audiodescrição: ${scheduler.active ? `ativa, modo ${scheduler.mode === 'pause' ? 'pausar e descrever' : 'sob demanda'}` : 'desligada'}; descrições na sessão: ${session?.segments.filter((s) => s.type === 'description').length ?? 0}; última descrição ao vivo: ${lastLiveTiming || 'nenhuma'}; última fala: ${lastSpeakTiming || 'nenhuma'}`);
   lines.push(`Gemini: ${keyTestSummary || 'chave ainda não testada'}; modelo de análise ${prefs.analysisModel}; último erro: ${lastGeminiError || 'nenhum'}`);
   return lines.join('\n');
 }
@@ -1061,6 +1074,9 @@ function outsideCoverage(ms: number): boolean {
 // ---------- Audiodescrição ao vivo (Descrever agora sem análise, ou fora do trecho analisado) ----------
 let liveController: AbortController | null = null;
 let lastLive: Segment | null = null;
+let liveStartedAt = 0;
+/** Tempo da última descrição ao vivo, para o diagnóstico. */
+let lastLiveTiming = '';
 /** A última fala foi uma descrição ao vivo (Repetir última repete ela). */
 let lastWasLive = false;
 
@@ -1071,14 +1087,16 @@ let lastWasLive = false;
  */
 async function describeLive() {
   if (liveController) {
-    liveController.abort();
-    return announcer.say('Descrição cancelada.');
+    const s = Math.round((performance.now() - liveStartedAt) / 1000);
+    return announcer.say(`Ainda descrevendo (${s} segundos). Para cancelar, use Parar voz.`);
   }
   if (recording) return announcer.say('Durante a captura, Descrever agora fica indisponível. Pare ou descarte a captura primeiro.');
   const tabId = port ? connectedTabId : activeTabId;
   if (tabId == null) return announcer.say('Não encontrei a aba do vídeo.');
   const at = currentPlayerState();
-  const wasPlaying = !!port && !!at && !at.paused && !at.ended;
+  // Sob demanda, a descrição sai com o vídeo tocando (pedido de Ani); no modo pausar e descrever, o vídeo pausa.
+  const pauseForIt = $<HTMLSelectElement>('sync-mode').value === 'pause';
+  const wasPlaying = pauseForIt && !!port && !!at && !at.paused && !at.ended;
   const resume = () => {
     if (wasPlaying) send({ kind: 'play' });
   };
@@ -1107,6 +1125,7 @@ async function describeLive() {
   if (!(await ensureVoiceReady())) return resume();
   const controller = new AbortController();
   liveController = controller;
+  liveStartedAt = performance.now();
   const t = at?.currentMs ?? 0;
   announcer.say('Descrevendo o que está na tela.');
   try {
@@ -1125,13 +1144,16 @@ async function describeLive() {
     lastLive = { id: newId('live'), type: 'description', startMs: t, endMs: t, text };
     $('now-speaking').textContent = `Descrição ao vivo em ${formatMs(t)}: ${text}`;
     lastWasLive = true;
+    const gotText = performance.now();
     await engines[prefs.voice.engine].speak(text, prefs.voice, controller.signal);
+    lastLiveTiming = `Gemini ${((gotText - liveStartedAt) / 1000).toFixed(1)} s, voz e fala ${((performance.now() - gotText) / 1000).toFixed(1)} s`;
   } catch (err) {
     if (controller.signal.aborted) return;
     announcer.say(err instanceof GeminiError ? geminiErrorText(err) : 'Não consegui descrever a tela agora.');
   } finally {
     liveController = null;
-    if (!controller.signal.aborted) resume();
+    // Cancelada (Parar voz) ou concluída: o vídeo volta a tocar se tocava antes.
+    resume();
   }
 }
 
@@ -1210,6 +1232,7 @@ function resumeVideo() {
 
 function stopVoice() {
   const wasActive = scheduler.active;
+  liveController?.abort();
   scheduler.stop();
   chrome.tts.stop();
   updateAdButton();

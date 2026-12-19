@@ -24,6 +24,11 @@ export interface SpeechEngine {
   listVoices(): Promise<VoiceOption[]>;
   /** Resolve ao terminar de falar; rejeita com AbortError se o sinal abortar. */
   speak(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void>;
+  /**
+   * Gera a voz antes da hora (motores lentos: Gemini, Phonon), para a fala começar sem espera quando o vídeo
+   * chegar na descrição. Opcional; falhas aqui não aparecem para a pessoa (a fala tenta de novo).
+   */
+  warm?(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void>;
 }
 
 export function abortError(): DOMException {

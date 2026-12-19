@@ -14,6 +14,8 @@ export class GeminiTtsEngine implements SpeechEngine {
   private player = new PcmPlayer();
   /** Cache por sessão: chave inclui modelo e voz (spec §7.3). */
   private cache = new Map<string, DecodedPcm>();
+  /** Pedidos em andamento, para a fala reaproveitar o que a pré-geração já pediu. */
+  private inflight = new Map<string, Promise<DecodedPcm>>();
 
   constructor(
     private getKey: () => Promise<string | null>,
@@ -34,6 +36,14 @@ export class GeminiTtsEngine implements SpeechEngine {
     const key = `${model}|${voice}|${text}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
+    const pending = this.inflight.get(key);
+    if (pending) return pending;
+    const p = this.fetchPcm(key, model, text, voice, signal).finally(() => this.inflight.delete(key));
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  private async fetchPcm(key: string, model: string, text: string, voice: string, signal: AbortSignal): Promise<DecodedPcm> {
     const consent = this.getConsent();
     if (!consent) throw new Error('Gemini TTS não autorizado nesta sessão.');
     const apiKey = await this.getKey();
@@ -42,6 +52,10 @@ export class GeminiTtsEngine implements SpeechEngine {
     const pcm = decodePcm16(base64ToBytes(audio.base64), audio.mimeType);
     this.cache.set(key, pcm);
     return pcm;
+  }
+
+  async warm(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void> {
+    await this.prepare(text, opts.voiceId || 'Kore', signal);
   }
 
   async speak(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void> {
