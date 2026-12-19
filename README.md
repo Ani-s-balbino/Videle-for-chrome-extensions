@@ -2,7 +2,7 @@
 
 Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreensão audiovisual ao vídeo aberto na aba: transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice navegável e chat com referências de tempo. O projeto prioriza pessoas cegas e com baixa visão.
 
-> **Estado:** versão `0.4.11`, em pré-lançamento e ainda não publicada na Chrome Web Store. Os fluxos automatizados passam nos testes registrados; o Phonon em português foi executado em Chrome real (registro de 16/12/2026 no `TEST-PLAN.md`). A autora também testou com chave Gemini real, NVDA, portais acadêmicos e YouTube, mas esses testes ainda não têm registro detalhado (datas, versões e resultados) e constam como pendentes de registro no plano. O projeto também busca uso por outras pessoas e avaliação da qualidade da transcrição e da audiodescrição. Consulte [`docs/PLANO.md`](docs/PLANO.md) e [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md).
+> **Estado:** versão `0.4.11`, em pré-lançamento e ainda não publicada na Chrome Web Store. Os fluxos automatizados passam nos testes registrados; o Phonon em português foi executado em Chrome real (registro de 16/12/2026 no `TEST-PLAN.md`). Em 16 a 19/12/2026, a autora testou com chave Gemini real, NVDA, YouTube e plataformas de cursos (Alura, Azimov Academy, DIO, Canva e Stack): a transcrição, os botões e as guias com o NVDA passaram. A audiodescrição ao vivo e sob demanda não funciona como esperado, e há lentidão ao descrever, transcrever e analisar vídeos. Veja o registro em [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md). O projeto também busca uso por outras pessoas e avaliação da qualidade da transcrição e da audiodescrição. Consulte [`docs/PLANO.md`](docs/PLANO.md) e [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md).
 
 ## Instalar em modo desenvolvedor
 
@@ -60,6 +60,8 @@ Leia [`docs/PRIVACY-SECURITY.md`](docs/PRIVACY-SECURITY.md), [`SECURITY.md`](SEC
 - Vídeos com DRM, paywall ou proteção de acesso não são suportados.
 - Análise, transcrição por IA, audiodescrição gerada e chat dependem de internet e dos serviços configurados. Resultados de IA podem conter erros.
 - Voz local pode ler conteúdo já produzido, mas isso não significa que análise e geração de conteúdo funcionem offline.
+- A audiodescrição instantânea (ao vivo) e a sob demanda ainda não funcionam como esperado.
+- Descrever, transcrever e analisar vídeos pode ser lento. Os tempos ainda não foram medidos.
 - Feedback e correção por trecho ainda são itens propostos, não recursos entregues.
 
 ## Documentação

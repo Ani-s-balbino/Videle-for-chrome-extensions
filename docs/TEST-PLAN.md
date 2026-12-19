@@ -50,19 +50,50 @@ Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` c
   enviou WebM; cobertura registrou "captura da aba"; nenhum erro. Não testado: plataforma real, o pedido de captura no
   Chrome normal (o teste usou o aceite automático), vídeos longos e o NVDA.
 
-## Testes manuais declarados pela autora, sem registro detalhado
-Em 19/12/2026, a autora informou que testou a extensão com uma chave de API do Gemini real, com o NVDA, com portais
-acadêmicos e com o YouTube. Esses testes ainda não têm registro por caso (data, versão da extensão, ambiente,
-passos, resultado, defeitos e evidência). Por isso, os grupos abaixo seguem como pendentes de registro e nenhum cenário
-é marcado como aprovado. O que não foi declarado (arquivo acima de 20 MB, chave inválida, cota, timeout, sem rede,
-vídeos longos, máquina de 4 GB, pacote da loja) continua sem teste.
+## Rodada manual da autora (16 a 19/12/2026)
+
+Registro feito em 19/12/2026 a partir do relato da autora, de memória, depois dos testes. Não foi anexada gravação nem
+captura de tela; por isso a evidência de cada caso é o relato, não um arquivo. Vale como registro de resultado, não como prova
+independente.
+
+- **Período:** 16/12/2026 (primeiro commit do projeto) a 19/12/2026. A data exata de cada caso não foi anotada.
+- **Versão da extensão:** a rodada atravessou as versões de 0.1 a 0.4.11; a versão de cada caso não foi anotada. A 0.4.11
+  é a versão atual.
+- **Ambiente:** Chrome no Windows, com o NVDA. A versão do NVDA, a do Chrome e a do Windows não foram informadas.
+- **Gemini:** chave de API real da autora. O modelo usado em cada caso não foi anotado.
+- **Plataformas e sites testados:** YouTube, Canva, Stack, Alura, Azimov Academy e DIO. O resultado não foi anotado por
+  plataforma: os resultados abaixo valem para o conjunto.
+- **Responsável:** Ani.
+
+Casos que passaram:
+
+- **MAN-001. Transcrição em vídeos.** Esperado: a transcrição é gerada e exibida. Obtido: funcionou nos vídeos testados.
+  Status: passou.
+- **MAN-002. Botões do painel.** Esperado: os botões funcionam e dão retorno à pessoa. Obtido: funcionam e dão feedback.
+  Status: passou.
+- **MAN-003. Guias (abas) do painel com o NVDA.** Esperado: as guias podem ser acionadas com o leitor de tela. Obtido:
+  são acionáveis com o NVDA. Status: passou. O roteiro completo de `ACCESSIBILITY.md` não foi preenchido.
+
+Casos que não passaram:
+
+- **MAN-004. Audiodescrição instantânea (ao vivo) e sob demanda.** Esperado: descrever a cena no momento, sem análise
+  prévia, ou quando a pessoa pede. Obtido: não funciona como esperado; o comportamento exato não foi descrito.
+  Status: falhou. Requisito relacionado: VID-006 e `AUD-010` a `AUD-013`.
+- **MAN-005. Velocidade da audiodescrição e da transcrição.** Esperado: resposta em tempo adequado ao uso. Obtido:
+  lentidão ao audiodescrever e ao transcrever vídeos. Tempos não medidos. Status: falhou (desempenho).
+- **MAN-006. Velocidade da análise de vídeo.** Esperado: análise concluída em tempo adequado. Obtido: lentidão ao
+  analisar vídeos. Tempo não medido. Status: falhou (desempenho).
+
+Não registrado: tempos medidos, mensagens de erro, tamanho e duração dos vídeos, e o que cada plataforma fez
+individualmente. Para fechar os casos que falharam, repita-os com o diagnóstico da página aberto e anote os tempos que
+ele mostra.
 
 ## Pendentes
 | Grupo | Cenários mínimos | Precisa de |
 |---|---|---|
-| Gemini real | YouTube público; arquivo pequeno; arquivo acima de 20 MB (e confirmação de que é apagado do Google); chat; TTS; chave inválida, cota, timeout, sem rede | Chave de Ani. Executado em parte (chave real, YouTube): falta registrar |
-| Ambiente acadêmico | Player da plataforma: conectar, tempo, seek, legendas, AD sob demanda | Executado em portais acadêmicos, sem registro: informar plataforma, data e resultado |
-| Acessibilidade | Roteiro de `ACCESSIBILITY.md` com NVDA + Chrome + Windows 11 | Ani. Executado com NVDA, sem registro: falta o roteiro preenchido, as versões e os bloqueadores |
+| Gemini real | YouTube público; arquivo pequeno; arquivo acima de 20 MB (e confirmação de que é apagado do Google); chat; TTS; chave inválida, cota, timeout, sem rede | Chave de Ani. Executado em parte em 16 a 19/12/2026 (chave real; YouTube e demais plataformas): ver MAN-001 a MAN-006. Faltam arquivo grande, chave inválida, cota, timeout e sem rede |
+| Ambiente acadêmico | Player da plataforma: conectar, tempo, seek, legendas, AD sob demanda | Executado em 16 a 19/12/2026 em Alura, Azimov Academy, DIO, Canva e Stack, sem resultado por plataforma. Faltam os resultados por plataforma e os tempos |
+| Acessibilidade | Roteiro de `ACCESSIBILITY.md` com NVDA + Chrome + Windows 11 | Ani. Executado em parte com o NVDA (MAN-003). Falta o roteiro completo de `ACCESSIBILITY.md`, as versões e os bloqueadores |
 | Recuperação | Internet cai antes/durante Gemini TTS; volta; troca para Chrome TTS/Phonon | Chave + Claude |
 | Performance | Máquina de 4 GB; vídeo de 5 min e de 3 h; memória do Phonon em uso longo | Ani (máquina) |
 | Editorial | Aulas com fala rápida, sotaques, siglas, números, slides, gráficos, código, música e silêncio | Ani + participantes |
