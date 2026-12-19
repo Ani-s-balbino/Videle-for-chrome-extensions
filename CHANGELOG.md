@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.7 — 19/12/2026 (Canvas: botão do Studio sempre; diagnóstico acusa arquivos antigos)
+- No teste da 0.4.6 no Canvas da PUC Minas, o diagnóstico dizia 0.4.6 mas o painel ainda rodava o código da 0.4.5 (faltava a linha "quadros que mudaram de site"): a pasta da extensão ficou com arquivos antigos. Agora o diagnóstico compara a versão do painel com a do manifesto e avisa quando não batem.
+- Em página do Canvas (instructure.com ou com o quadro sso.canvaslms.com) sem vídeo encontrado, o botão "Permitir acesso ao player (Canvas Studio, …)" aparece sempre, mesmo que o quadro do Studio ainda não tenha sido marcado como "mudou de site".
+
+## 0.4.6 — 19/12/2026 (Canvas Studio e players abertos por LTI)
+- Corrigido: no Canvas (ex.: pucminas.instructure.com), o vídeo do Canvas Studio não era encontrado e o Videle dizia "Sem conexão com o player". O quadro do Studio aponta para o próprio Canvas, mas ao carregar vai para outro site (`<escola>.instructuremedia.com`); o Videle via o endereço antigo, achava que já tinha acesso e não oferecia o botão de permissão. Agora ele percebe o quadro que mudou de site e oferece "Permitir acesso ao player (Canvas Studio, Kaltura, Panopto, Vimeo, YouTube)", os players que plataformas de curso abrem assim. O Videle só lê o vídeo nesses sites.
+- Ao conectar, se a página tem quadros mas nenhum vídeo ainda, o Videle procura de novo até duas vezes (1,5 s), porque esses players demoram para carregar.
+- Diagnóstico da página: nova contagem "quadros que mudaram de site"; quadros about:blank aparecem com esse nome em vez de vazio.
+
 ## 0.4.5 — 16/12/2026 (painel com seções recolhíveis; diagnóstico do Gemini)
 - Corrigido: depois de "Copiar diagnóstico da página", o painel ficava com o dobro da largura, com rolagem horizontal e texto cortado (o texto do diagnóstico não quebrava linha e alargava todas as seções). Agora o diagnóstico quebra linha, tem o botão "Ocultar diagnóstico" e nada no painel fica mais largo que ele.
 - Seções recolhíveis: Vídeo, Análise, Audiodescrição falada, Resultados e Configurações têm um botão no título que abre e fecha (Enter ou Espaço; o NVDA anuncia "recolhido" ou "expandido" e a navegação por títulos continua). O Videle lembra quais estavam abertas.
