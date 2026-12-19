@@ -2,6 +2,15 @@
 
 Formato: contexto → decisão → alternativas → consequências. Decisões marcadas **(a confirmar)** aguardam Ani.
 
+## D-023 · Audiodescrição ao vivo automática por troca de cena (19/12/2026, escolha de Ani)
+Ani: no sob demanda "o usuário precisa adivinhar" quando pedir, e no Canvas a análise exige gravar a aula inteira antes.
+Decisão: modo 'live' — a aba é amostrada a cada 2 s (tabCapture só imagem, 960 px, 2 qps), com uma assinatura 32×18 em
+cinza; quando difere da última cena descrita (média ≥ 14/255) e está estável (≤ 6 entre amostras), a imagem vai ao
+Gemini com a descrição anterior e o pedido de dizer só o que é novo, ou "NADA". Fala sem pausar o vídeo; intervalo
+mínimo 8 s (limite de requisições do nível gratuito); amostragem parada com vídeo pausado ou fala em andamento.
+Consentimento 'frame' próprio. Limites conhecidos: animações e vídeos com muito movimento podem gerar descrições
+demais ou de menos (os limiares são constantes em src/capture/live-watcher.ts). Testado: unidade; falta Chrome real.
+
 ## D-022 · Audiodescrição sob demanda ao vivo (19/12/2026, inconsistência relatada por Ani no Canvas)
 Com o player conectado e sem análise, os botões de audiodescrição só pediam "analise primeiro", e no Canvas a análise
 depende de capturar a aula inteira. Decisão: Descrever agora, sem descrições prontas ou fora do trecho analisado,

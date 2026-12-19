@@ -29,7 +29,8 @@ import {
   type ConsentToken,
   type VideoInput,
 } from '../providers/gemini';
-import { analysisInstruction, chatInstruction, frameInstruction } from '../providers/prompts';
+import { analysisInstruction, chatInstruction, frameInstruction, liveSceneInstruction } from '../providers/prompts';
+import { startLiveWatcher, type LiveWatcher } from '../capture/live-watcher';
 import { grabTabFrame } from '../capture/frame-grab';
 import { cuesToSegments } from '../session/captions';
 import { extractTimedLines, MIN_TRANSCRIPT_LINES, timedLinesToCues, type TimedLine } from '../capture/page-transcript';
@@ -211,7 +212,7 @@ interface FrameProbe {
   movedFrames?: number;
 }
 /** Versão do código do painel, conferida com o manifesto no diagnóstico. */
-const PANEL_VERSION = '0.4.10';
+const PANEL_VERSION = '0.4.11';
 /** Resultado da última procura nos quadros, para o diagnóstico. */
 let lastProbe: FrameProbe[] = [];
 
@@ -239,7 +240,7 @@ function diagnosticText(): string {
   }
   lines.push(`Conectado ao player: ${port ? 'sim' : 'não'}; vídeos vistos pelo player: ${videos.length}; legendas no player: ${videos.some((v) => v.hasTextTracks) ? 'sim' : 'não'}`);
   const eng = engines[prefs.voice.engine];
-  lines.push(`Voz: ${eng.label}${prefs.voice.voiceId ? ` (${prefs.voice.voiceId})` : ''}; audiodescrição: ${scheduler.active ? `ativa, modo ${scheduler.mode === 'pause' ? 'pausar e descrever' : 'sob demanda'}` : 'desligada'}; descrições na sessão: ${session?.segments.filter((s) => s.type === 'description').length ?? 0}; última descrição ao vivo: ${lastLiveTiming || 'nenhuma'}; última fala: ${lastSpeakTiming || 'nenhuma'}`);
+  lines.push(`Voz: ${eng.label}${prefs.voice.voiceId ? ` (${prefs.voice.voiceId})` : ''}; audiodescrição: ${liveWatcher ? `ao vivo automática (${liveCount} descrições faladas)` : scheduler.active ? `ativa, modo ${scheduler.mode === 'pause' ? 'pausar e descrever' : 'sob demanda'}` : 'desligada'}; descrições na sessão: ${session?.segments.filter((s) => s.type === 'description').length ?? 0}; última descrição ao vivo: ${lastLiveTiming || 'nenhuma'}; última fala: ${lastSpeakTiming || 'nenhuma'}`);
   lines.push(`Gemini: ${keyTestSummary || 'chave ainda não testada'}; modelo de análise ${prefs.analysisModel}; último erro: ${lastGeminiError || 'nenhum'}`);
   return lines.join('\n');
 }
@@ -439,6 +440,7 @@ async function handlePendingConnect(p: { tabId: number; at: number }) {
 
 function onDisconnected() {
   port = null;
+  stopLiveAuto();
   if (recording) {
     recording.cancel();
     recording = null;
@@ -1034,11 +1036,112 @@ async function refreshSavedState() {
 // ---------- Audiodescrição ----------
 function updateAdButton() {
   const b = $('ad-toggle');
-  b.setAttribute('aria-pressed', String(scheduler.active));
-  b.textContent = scheduler.active ? 'Desativar audiodescrição automática' : 'Iniciar audiodescrição';
+  const on = scheduler.active || !!liveWatcher;
+  b.setAttribute('aria-pressed', String(on));
+  b.textContent = liveWatcher ? 'Desativar audiodescrição ao vivo' : scheduler.active ? 'Desativar audiodescrição automática' : 'Iniciar audiodescrição';
+}
+
+// ---------- Ao vivo automático (D-023): descreve sozinho quando a cena muda ----------
+let liveWatcher: LiveWatcher | null = null;
+/** Pronto para descrever (chave, consentimento e voz conferidos). */
+let liveReady = false;
+let liveBusy = false;
+let liveCount = 0;
+let liveSceneController: AbortController | null = null;
+
+function stopLiveAuto(message?: string) {
+  if (!liveWatcher) return;
+  liveWatcher.stop();
+  liveWatcher = null;
+  liveSceneController?.abort();
+  liveReady = false;
+  liveBusy = false;
+  updateAdButton();
+  if (message) announcer.say(message);
+}
+
+/** Chamado direto do clique em Iniciar audiodescrição: a primeira chamada assíncrona é a captura da aba. */
+async function startLiveAuto() {
+  if (recording) return announcer.say('Durante a captura, o modo ao vivo fica indisponível. Pare ou descarte a captura primeiro.');
+  const tabId = port ? connectedTabId : activeTabId;
+  if (tabId == null) return announcer.say('Não encontrei a aba do vídeo.');
+  let watcher: LiveWatcher;
+  try {
+    watcher = await startLiveWatcher(tabId, {
+      isPlaying: () => {
+        if (!port) return true;
+        const st = currentPlayerState();
+        return !!st && !st.paused && !st.ended;
+      },
+      isBusy: () => !liveReady || liveBusy || !!liveController || !!scheduler.speaking,
+      onScene: (jpeg) => describeLiveScene(jpeg),
+      onError: (m) => stopLiveAuto(`Audiodescrição ao vivo parada: ${m}.`),
+    });
+  } catch (e) {
+    return announcer.say(e instanceof CaptureError ? e.message : 'Não consegui ver a tela da aba.');
+  }
+  liveWatcher = watcher;
+  updateAdButton();
+  const apiKey = await requireKey();
+  if (!apiKey) return stopLiveAuto();
+  if (!consents.frame) {
+    const ok = await askConsent(consentDialog, {
+      title: 'Audiodescrição ao vivo com o Gemini?',
+      data: 'Enquanto o vídeo toca, a cada troca de cena ou de slide (no máximo uma a cada 8 segundos), uma imagem da aba, o título e o tempo do vídeo. Sem som. Nada é gravado. Vale também para Descrever agora, enquanto o painel estiver aberto.',
+      recipient: `Google — Gemini API, modelo ${prefs.analysisModel}`,
+      purpose: 'Audiodescrição ao vivo do que aparece na tela.',
+    });
+    if (!ok) return stopLiveAuto('Nada foi enviado. Audiodescrição ao vivo não iniciada.');
+    consents.frame = { purpose: 'frame', grantedAt: Date.now() };
+  }
+  if (!(await ensureVoiceReady())) return stopLiveAuto();
+  if (!liveWatcher) return;
+  liveCount = 0;
+  lastLive = null;
+  liveReady = true;
+  announcer.say('Audiodescrição ao vivo ativada. Com o vídeo tocando, o Videle descreve sozinho quando a cena ou o slide mudar, sem pausar. Para parar, use Desativar audiodescrição ao vivo ou Parar voz.');
+}
+
+async function describeLiveScene(jpeg: Blob) {
+  const apiKey = await getApiKey();
+  if (!apiKey || !consents.frame || !liveWatcher) return;
+  liveBusy = true;
+  const t0 = performance.now();
+  const t = currentPlayerState()?.currentMs ?? 0;
+  const controller = new AbortController();
+  liveSceneController = controller;
+  try {
+    const title = selectedVideo()?.title || pageTitle;
+    const previous = lastLive?.text ? `Descrição anterior: "${lastLive.text.slice(0, 600)}".` : 'Esta é a primeira descrição: descreva a cena.';
+    const text = (
+      await describeFrame(
+        consents.frame as ConsentToken & { purpose: 'frame' },
+        prefs.analysisModel,
+        liveSceneInstruction($<HTMLSelectElement>('lang').value),
+        await blobToBase64(jpeg),
+        `Vídeo "${title.slice(0, 200)}", momento ${formatMs(t)}. ${previous}`,
+        { apiKey, signal: controller.signal, timeoutMs: CHAT_TIMEOUT_MS },
+      )
+    ).trim();
+    if (!text || /^NADA\b/i.test(text) || !liveWatcher) return;
+    lastLive = { id: newId('live'), type: 'description', startMs: t, endMs: t, text };
+    lastWasLive = true;
+    liveCount++;
+    $('now-speaking').textContent = `Ao vivo em ${formatMs(t)}: ${text}`;
+    const gotText = performance.now();
+    await engines[prefs.voice.engine].speak(text, prefs.voice, controller.signal);
+    lastLiveTiming = `ao vivo: Gemini ${((gotText - t0) / 1000).toFixed(1)} s, voz e fala ${((performance.now() - gotText) / 1000).toFixed(1)} s`;
+  } catch (err) {
+    if (!isAbort(err) && !controller.signal.aborted) announcer.say(err instanceof GeminiError ? `Ao vivo: ${geminiErrorText(err)}` : 'Ao vivo: não consegui descrever esta cena.');
+  } finally {
+    liveBusy = false;
+    if (liveSceneController === controller) liveSceneController = null;
+  }
 }
 
 async function toggleAd() {
+  if (liveWatcher) return stopLiveAuto('Audiodescrição ao vivo desativada.');
+  if ($<HTMLSelectElement>('sync-mode').value === 'live') return startLiveAuto();
   if (scheduler.active) {
     scheduler.stop();
     updateAdButton();
@@ -1231,8 +1334,9 @@ function resumeVideo() {
 }
 
 function stopVoice() {
-  const wasActive = scheduler.active;
+  const wasActive = scheduler.active || !!liveWatcher;
   liveController?.abort();
+  stopLiveAuto();
   scheduler.stop();
   chrome.tts.stop();
   updateAdButton();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.11 — 19/12/2026 (audiodescrição ao vivo automática)
+- Novo modo em Audiodescrição falada › Modo: **"Ao vivo: descrever sozinho quando a cena mudar"** (escolha de Ani). Não precisa analisar o vídeo antes. Com o vídeo tocando, o Videle olha a aba a cada 2 segundos; quando o slide ou a cena muda e a imagem para de mudar, envia essa imagem ao Gemini e fala só o que é novo, sem pausar o vídeo. Se nada importante mudou, fica em silêncio. No máximo uma descrição a cada 8 segundos; com o vídeo pausado, não olha a tela.
+- Liga e desliga em Iniciar audiodescrição (vira "Desativar audiodescrição ao vivo") ou Parar voz. Pede consentimento uma vez. Nada é gravado, e não há som na captura.
+- O diagnóstico mostra quantas descrições ao vivo foram faladas e os tempos.
+
 ## 0.4.10 — 19/12/2026 (audiodescrição sem espera; sob demanda com o vídeo tocando)
 - Audiodescrição automática (pausar e descrever): o vídeo pausava e a fala demorava muito a começar, porque a voz só era gerada na hora (Gemini TTS ou Phonon). Agora o Videle gera antes a voz das 2 próximas descrições (até 45 s adiante); quando o vídeo chega nelas, a fala começa na hora. Também no modo sob demanda, para Descrever agora.
 - Descrever agora ao vivo (sem análise): no modo Somente sob demanda o vídeo continua tocando enquanto a descrição é feita e falada (pedido de Ani); só o modo Pausar o vídeo e descrever pausa.
