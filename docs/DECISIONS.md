@@ -5,12 +5,14 @@ Formato: contexto → decisão → alternativas → consequências. Decisões ma
 ## D-022 · Audiodescrição sob demanda ao vivo (19/12/2026, inconsistência relatada por Ani no Canvas)
 Com o player conectado e sem análise, os botões de audiodescrição só pediam "analise primeiro", e no Canvas a análise
 depende de capturar a aula inteira. Decisão: Descrever agora, sem descrições prontas ou fora do trecho analisado,
-captura um quadro da aba (tabCapture, só imagem, até 1280 px, permissão que já existia), envia ao Gemini com
+captura um quadro da aba (tabCapture, só imagem, até 960 px, permissão que já existia), envia ao Gemini com
 consentimento próprio (finalidade "frame", vale enquanto o painel estiver aberto) e fala a resposta, pausando e
 retomando o vídeo. O modo automático (pausar e descrever) continua exigindo a análise, porque precisa saber antes
 onde estão as descrições. Alternativas descartadas: desenhar o <video> num canvas no quadro do player (vídeos de CDN
 sem CORS "sujam" o canvas) e captureVisibleTab (exige activeTab ou <all_urls>). Testado: tipos e testes unitários;
 falta Ani testar no Chrome real (captura do quadro e resposta do Gemini).
+0.4.10: no modo sob demanda a descrição ao vivo não pausa o vídeo (Ani: "o usuário receba a audiodescrição com o
+vídeo tocando"); a voz das próximas descrições é pré-gerada (SpeechEngine.warm) para acabar a espera com o vídeo pausado.
 
 ## D-021 · Players abertos por LTI (Canvas Studio): quadro que muda de site (19/12/2026, falha relatada por Ani na PUC Minas)
 No Canvas, o Studio entra num iframe com endereço do próprio Canvas (`external_tools/retrieve`), que ao carregar vai

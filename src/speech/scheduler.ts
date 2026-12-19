@@ -17,7 +17,13 @@ export interface SchedulerDeps {
   onSpeaking?(segment: Segment | null): void;
   onSkipped?(segment: Segment, reason: 'expired'): void;
   onError?(error: unknown): void;
+  /** Pré-gera a voz de uma descrição que vem logo adiante (opcional). */
+  warm?(text: string, signal: AbortSignal): void;
 }
+
+/** Quantas descrições adiante têm a voz pré-gerada, e até que distância do ponto atual. */
+export const WARM_AHEAD = 2;
+export const WARM_WINDOW_MS = 45_000;
 
 /** Tolerância para considerar que o player "saltou". */
 export const SEEK_THRESHOLD_MS = 1500;
@@ -53,7 +59,30 @@ export class DescriptionScheduler {
     return this.current?.segment ?? null;
   }
 
+  private warmedIds = new Set<string>();
+  private warmController = new AbortController();
+
+  /** Pede a voz das próximas descrições antes da hora, para não haver espera com o vídeo pausado. */
+  private warmAhead(currentMs: number): void {
+    if (!this.deps.warm) return;
+    let n = 0;
+    for (const d of this.descriptions) {
+      if (n >= WARM_AHEAD) break;
+      // Sob demanda, a descrição já alcançada também conta (é a que Descrever agora fala).
+      const relevant = this.spoken.has(d.id) ? false : d.startMs >= currentMs - (this.mode === 'pause' ? 500 : 15_000);
+      if (!relevant) continue;
+      if (d.startMs > currentMs + WARM_WINDOW_MS) break;
+      n++;
+      if (this.warmedIds.has(d.id)) continue;
+      this.warmedIds.add(d.id);
+      this.deps.warm(d.text, this.warmController.signal);
+    }
+  }
+
   setDescriptions(segments: Segment[]): void {
+    this.warmController.abort();
+    this.warmController = new AbortController();
+    this.warmedIds.clear();
     this.descriptions = segments.filter((s) => s.type === 'description').sort((a, b) => a.startMs - b.startMs);
     this.invalidate();
     this.spoken.clear();
@@ -91,6 +120,7 @@ export class DescriptionScheduler {
       return;
     }
 
+    if (this.active) this.warmAhead(state.currentMs);
     if (!this.active || this.mode !== 'pause' || state.paused || state.ended || this.current) return;
 
     for (const d of this.descriptions) {

@@ -201,3 +201,18 @@ describe('sincronizar audiodescrição (VID-025)', () => {
     expect(t.s.active).toBe(true);
   });
 });
+
+describe('pré-geração da voz', () => {
+  it('pede a voz das próximas descrições antes de o vídeo chegar nelas, uma vez cada', () => {
+    const warm = vi.fn();
+    const s = new DescriptionScheduler({ speak: vi.fn(() => Promise.resolve()), pauseVideo: vi.fn(), playVideo: vi.fn(), now: () => 0, warm });
+    s.setDescriptions([desc('a', 10_000), desc('b', 20_000), desc('c', 30_000), desc('far', 200_000)]);
+    s.onState(st(0, true));
+    expect(warm).not.toHaveBeenCalled(); // desligada: nada é pedido
+    s.start('pause');
+    s.onState(st(1000, true));
+    expect(warm.mock.calls.map((c) => c[0])).toEqual(['da', 'db']);
+    s.onState(st(1200, true));
+    expect(warm).toHaveBeenCalledTimes(2);
+  });
+});

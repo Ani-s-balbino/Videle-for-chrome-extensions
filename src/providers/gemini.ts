@@ -313,11 +313,14 @@ export async function analyzeVideo(
 }
 
 /** Descrição de um quadro (imagem da tela agora) para a audiodescrição sob demanda ao vivo. */
-export function buildFrameRequest(jpegBase64: string, instruction: string, userText: string): Json {
+export function buildFrameRequest(jpegBase64: string, instruction: string, userText: string, lowThinking = true): Json {
+  const generationConfig: Json = { temperature: 0.2, maxOutputTokens: 600 };
+  // Raciocínio curto: a descrição de um quadro precisa sair em poucos segundos.
+  if (lowThinking) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
   return {
     systemInstruction: { parts: [{ text: instruction }] },
     contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: jpegBase64 } }, { text: userText }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 400 },
+    generationConfig,
   };
 }
 
@@ -329,7 +332,15 @@ export async function describeFrame(
   userText: string,
   opts: CallOptions,
 ): Promise<string> {
-  return extractText(await postJson(generateContentUrl(model), buildFrameRequest(jpegBase64, instruction, userText), opts));
+  try {
+    return extractText(await postJson(generateContentUrl(model), buildFrameRequest(jpegBase64, instruction, userText), opts));
+  } catch (e) {
+    // Modelo que não aceita thinkingLevel: tenta de novo sem.
+    if (e instanceof GeminiError && e.code === 'bad-request' && /thinking/i.test(e.detail)) {
+      return extractText(await postJson(generateContentUrl(model), buildFrameRequest(jpegBase64, instruction, userText, false), opts));
+    }
+    throw e;
+  }
 }
 
 export async function chat(
