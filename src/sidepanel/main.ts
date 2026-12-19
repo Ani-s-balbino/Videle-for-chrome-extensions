@@ -200,7 +200,7 @@ interface FrameProbe {
   movedFrames?: number;
 }
 /** Versão do código do painel, conferida com o manifesto no diagnóstico. */
-const PANEL_VERSION = '0.4.8';
+const PANEL_VERSION = '0.4.9';
 /** Resultado da última procura nos quadros, para o diagnóstico. */
 let lastProbe: FrameProbe[] = [];
 
