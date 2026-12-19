@@ -50,12 +50,19 @@ Execução mais recente: 16/12/2026, `npm run typecheck` sem erros, `npm test` c
   enviou WebM; cobertura registrou "captura da aba"; nenhum erro. Não testado: plataforma real, o pedido de captura no
   Chrome normal (o teste usou o aceite automático), vídeos longos e o NVDA.
 
+## Testes manuais declarados pela autora, sem registro detalhado
+Em 19/12/2026, a autora informou que testou a extensão com uma chave de API do Gemini real, com o NVDA, com portais
+acadêmicos e com o YouTube. Esses testes ainda não têm registro por caso (data, versão da extensão, ambiente,
+passos, resultado, defeitos e evidência). Por isso, os grupos abaixo seguem como pendentes de registro e nenhum cenário
+é marcado como aprovado. O que não foi declarado (arquivo acima de 20 MB, chave inválida, cota, timeout, sem rede,
+vídeos longos, máquina de 4 GB, pacote da loja) continua sem teste.
+
 ## Pendentes
 | Grupo | Cenários mínimos | Precisa de |
 |---|---|---|
-| Gemini real | YouTube público; arquivo pequeno; arquivo acima de 20 MB (e confirmação de que é apagado do Google); chat; TTS; chave inválida, cota, timeout, sem rede | Chave de Ani |
-| Ambiente acadêmico | Player da plataforma: conectar, tempo, seek, legendas, AD sob demanda | Link de Ani |
-| Acessibilidade | Roteiro de `ACCESSIBILITY.md` com NVDA + Chrome + Windows 11 | Ani |
+| Gemini real | YouTube público; arquivo pequeno; arquivo acima de 20 MB (e confirmação de que é apagado do Google); chat; TTS; chave inválida, cota, timeout, sem rede | Chave de Ani. Executado em parte (chave real, YouTube): falta registrar |
+| Ambiente acadêmico | Player da plataforma: conectar, tempo, seek, legendas, AD sob demanda | Executado em portais acadêmicos, sem registro: informar plataforma, data e resultado |
+| Acessibilidade | Roteiro de `ACCESSIBILITY.md` com NVDA + Chrome + Windows 11 | Ani. Executado com NVDA, sem registro: falta o roteiro preenchido, as versões e os bloqueadores |
 | Recuperação | Internet cai antes/durante Gemini TTS; volta; troca para Chrome TTS/Phonon | Chave + Claude |
 | Performance | Máquina de 4 GB; vídeo de 5 min e de 3 h; memória do Phonon em uso longo | Ani (máquina) |
 | Editorial | Aulas com fala rápida, sotaques, siglas, números, slides, gráficos, código, música e silêncio | Ani + participantes |

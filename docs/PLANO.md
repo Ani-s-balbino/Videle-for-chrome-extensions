@@ -35,15 +35,15 @@ videle/
 | AUD-002 | Especificação em fonte única | Feito: `ESPECIFICACAO.md` incorpora VID-001 a VID-042 | Nenhum documento externo necessário para entender o contrato atual |
 | AUD-003 | Rastreabilidade com caminhos reais | Feito: `ESPECIFICACAO.md` §11 | Todos os caminhos documentados existem |
 | AUD-004 | Plano com estado real | Feito: este documento | Estados e critérios atualizados |
-| AUD-005 | Gemini real: YouTube, arquivo, chat, TTS e erros | **Pendente de evidência consolidada** | Registrar data, modelo, ambiente, resultado e erros em `TEST-PLAN.md` |
-| AUD-006 | NVDA + Chrome + Windows 11, fluxo completo | **Pendente** | Executar o roteiro de `ACCESSIBILITY.md` e registrar bloqueadores |
+| AUD-005 | Gemini real: YouTube, arquivo, chat, TTS e erros | **Executado em parte pela autora (chave real, YouTube); registro pendente** | Registrar data, modelo, ambiente, resultado e erros em `TEST-PLAN.md`; cobrir também arquivo grande, chave inválida, cota, timeout e sem rede |
+| AUD-006 | NVDA + Chrome + Windows 11, fluxo completo | **Testado com NVDA pela autora; registro pendente** | Preencher o roteiro de `ACCESSIBILITY.md` com versões e bloqueadores |
 | AUD-007 | Qualidade de transcrição e audiodescrição com pessoas cegas e com baixa visão | **Pendente** | Avaliação com participantes, critérios editoriais e evidências em `TEST-PLAN.md` |
 | AUD-008 | Privacidade, retenção, consentimento e declarações da loja | Revisado contra o código; revisão jurídica e conferência final da loja pendentes | `PRIVACY-SECURITY.md` deve corresponder ao código e às declarações públicas |
 | AUD-009 | Licenças, atribuições e arquivos distribuídos | Inventário atualizado; licenças incluídas no pacote | `THIRD_PARTY.md` deve corresponder ao ZIP final |
 | AUD-018 | Testes do pacote final exato | Parcial: build limpo e e2e do `dist/` | Instalar e testar o ZIP final em Chrome limpo |
 | AUD-019 | Permissões e justificativas da loja | Revisado em `ESPECIFICACAO.md` §2 | Texto de permissões da loja deve refletir o comportamento real |
 | AUD-020 | Canais de suporte e vulnerabilidade | **Parcial:** `SUPPORT.md` define GitHub Issues para suporte geral; `SECURITY.md` define relato privado de vulnerabilidade. Ainda falta conferir e configurar o contato exigido pela Chrome Web Store antes da publicação. | README e loja com canal válido; teste de acesso ao fluxo privado de segurança |
-| — | Teste em ambiente acadêmico (LMS) | **Pendente** | Preencher a matriz de compatibilidade após receber e testar um endereço de ambiente LMS |
+| — | Teste em ambiente acadêmico (LMS) | **Testado em portais acadêmicos pela autora; registro pendente** | Preencher a matriz de compatibilidade com plataforma, data e resultado |
 
 ## P1 — recomendado para a primeira versão pública
 
