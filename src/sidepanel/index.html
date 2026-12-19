@@ -74,6 +74,7 @@
       <select id="sync-mode">
         <option value="pause">Pausar o vídeo e descrever</option>
         <option value="on-demand">Somente sob demanda</option>
+        <option value="live">Ao vivo: descrever sozinho quando a cena mudar</option>
       </select>
       <div class="row">
         <button type="button" id="ad-toggle" aria-pressed="false">Iniciar audiodescrição</button>
@@ -85,7 +86,7 @@
         <button type="button" id="pause-ask">Pausar e perguntar sobre este trecho</button>
         <button type="button" id="resume-video" hidden>Retomar vídeo</button>
       </div>
-      <p id="ad-live-hint" class="muted">Sem o vídeo analisado, Descrever agora descreve na hora o que está na tela: envia uma imagem da aba ao Gemini (com seu consentimento) e fala a descrição. No modo Somente sob demanda o vídeo continua tocando; no modo Pausar o vídeo e descrever, ele pausa e volta a tocar depois. Com o vídeo analisado, usa as descrições prontas, e Iniciar audiodescrição fala sozinho.</p>
+      <p id="ad-live-hint" class="muted">Sem o vídeo analisado, Descrever agora descreve na hora o que está na tela: envia uma imagem da aba ao Gemini (com seu consentimento) e fala a descrição. No modo Somente sob demanda o vídeo continua tocando; no modo Pausar o vídeo e descrever, ele pausa e volta a tocar depois. Com o vídeo analisado, usa as descrições prontas, e Iniciar audiodescrição fala sozinho. No modo Ao vivo, Iniciar audiodescrição liga a descrição automática sem análise: com o vídeo tocando, o Videle descreve sozinho cada troca de cena ou de slide, sem pausar.</p>
       <p id="ad-sync-hint" class="muted">Atalho: <span id="sync-shortcut">Alt+Shift+S</span>, funciona também com o foco na página do vídeo. Para trocar, abra chrome://extensions/shortcuts.</p>
       <p id="now-speaking" class="muted"></p>
       </div>

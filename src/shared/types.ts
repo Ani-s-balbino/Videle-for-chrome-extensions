@@ -64,7 +64,8 @@ export interface ChatMessage {
 }
 
 export type EngineId = 'chrome' | 'gemini' | 'phonon';
-export type SyncMode = 'pause' | 'on-demand';
+/** 'live': ao vivo automático, descreve sozinho quando a cena muda, sem análise (D-023). */
+export type SyncMode = 'pause' | 'on-demand' | 'live';
 
 export interface VoiceSettings {
   engine: EngineId;
