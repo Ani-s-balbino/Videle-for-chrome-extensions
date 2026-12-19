@@ -4,7 +4,7 @@ Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreen
 transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice clicável e chat
 com referências de tempo. Prioridade: pessoas cegas e com baixa visão.
 
-> Estado: **versão 0.4.5, pré-lançamento, ainda não publicada na Chrome Web Store.** Os fluxos passam nos testes
+> Estado: **versão 0.4.7, pré-lançamento, ainda não publicada na Chrome Web Store.** Os fluxos passam nos testes
 > automatizados, o Phonon em português fala num Chrome real, e a autora testou com chave Gemini real e com o NVDA.
 > **Em teste agora:** uso por outras pessoas, para achar situações ainda não previstas, e qualidade da transcrição e
 > da audiodescrição com pessoas cegas e com baixa visão. Pendências em `docs/PLANO.md`; evidências em `docs/TEST-PLAN.md`.

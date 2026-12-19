@@ -2,6 +2,19 @@
 
 Formato: contexto → decisão → alternativas → consequências. Decisões marcadas **(a confirmar)** aguardam Ani.
 
+## D-021 · Players abertos por LTI (Canvas Studio): quadro que muda de site (19/12/2026, falha relatada por Ani na PUC Minas)
+No Canvas, o Studio entra num iframe com endereço do próprio Canvas (`external_tools/retrieve`), que ao carregar vai
+para `<escola>.instructuremedia.com`. O `src` do iframe continua o do Canvas, então o Videle achava que já tinha acesso
+e não oferecia permissão; o `executeScript` pulava o quadro em silêncio. Decisão: a procura marca o iframe de mesmo site
+cujo documento não é acessível ("mudou de site") e, nesse caso, o botão pede uma lista curta de players de curso
+conhecidos (Canvas Studio, Kaltura, Panopto, Vimeo, YouTube) dentro de `optional_host_permissions` (nada novo no
+manifesto). Alternativa descartada: permissão `webNavigation` para saber o endereço real de cada quadro (mais um aviso
+do Chrome, "ler seu histórico", e dois pedidos seguidos). Consequência: um player de LTI fora da lista continua sem
+conexão (fica Capturar enquanto toca e o diagnóstico mostra "quadros que mudaram de site"). Testado no Chrome com
+iframe que redireciona para outra origem; falta Ani testar no Canvas real.
+0.4.7: em página do Canvas o pedido do Studio aparece mesmo sem quadro marcado; o diagnóstico mostra se o painel
+está com código de outra versão (o teste da 0.4.6 rodou com o painel da 0.4.5).
+
 ## D-020 · Painel em seções recolhíveis; Configurações fora das abas; erros do Gemini com o motivo do Google (16/12/2026, pedido de Ani)
 Ani relatou que as seções e as Configurações ficavam sempre abertas, deixando o painel longo, e que o painel ganhava
 rolagem horizontal com texto cortado (causa: o `<pre>` do diagnóstico não quebrava linha e alargava a grade inteira).

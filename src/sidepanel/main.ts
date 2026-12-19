@@ -13,6 +13,7 @@ import {
   toVtt,
 } from '../export/formats';
 import { classifyDirectSrc, DirectFileError, fetchVideoFile } from '../capture/direct-file';
+import { framesToRequest, originLabel } from '../capture/frame-origins';
 import { CaptureError, startTabRecording, type TabRecording } from '../capture/tab-recorder';
 import { PhononEngine } from '../phonon/engine';
 import { AnalysisValidationError, extractJson, validateAnalysis } from '../providers/analysis-schema';
@@ -192,7 +193,11 @@ interface FrameProbe {
   shadowHosts?: number;
   canvases?: number;
   blankFrames?: number;
+  /** Iframes que apontam para o próprio site mas, ao carregar, foram para outro (ex.: Canvas Studio por LTI). */
+  movedFrames?: number;
 }
+/** Versão do código do painel, conferida com o manifesto no diagnóstico. */
+const PANEL_VERSION = '0.4.7';
 /** Resultado da última procura nos quadros, para o diagnóstico. */
 let lastProbe: FrameProbe[] = [];
 
@@ -203,16 +208,19 @@ let lastProbe: FrameProbe[] = [];
 function diagnosticText(): string {
   const host = (u: string) => {
     try {
-      return new URL(u).hostname;
+      return new URL(u).hostname || (u ? u.split(/[?#]/)[0] : '(sem endereço)');
     } catch {
       return '(sem endereço)';
     }
   };
-  const lines = [`Videle ${chrome.runtime.getManifest().version}, diagnóstico da página`, `Página: ${host(tabUrl(connectedTabId ?? activeTabId) ?? '')}`];
+  const manifestVersion = chrome.runtime.getManifest().version;
+  // Se o painel não for da mesma versão do manifesto, a pasta da extensão ficou com arquivos antigos.
+  const panel = manifestVersion === PANEL_VERSION ? '' : ` (painel ${PANEL_VERSION}: arquivos antigos na pasta da extensão; recarregue ou copie de novo)`;
+  const lines = [`Videle ${manifestVersion}${panel}, diagnóstico da página`, `Página: ${host(tabUrl(connectedTabId ?? activeTabId) ?? '')}`];
   if (!lastProbe.length) lines.push('Nenhum quadro lido (sem permissão ou ainda não conectado).');
   for (const f of lastProbe) {
     lines.push(
-      `Quadro ${f.frameId} (${host(f.url)}): vídeos ${f.videos}, shadow DOM ${f.shadowHosts ?? 0}, canvas ${f.canvases ?? 0}, quadros sem endereço ${f.blankFrames ?? 0}, quadros: ${f.iframes.map(host).join(', ') || 'nenhum'}`,
+      `Quadro ${f.frameId} (${host(f.url)}): vídeos ${f.videos}, shadow DOM ${f.shadowHosts ?? 0}, canvas ${f.canvases ?? 0}, quadros sem endereço ${f.blankFrames ?? 0}, quadros que mudaram de site ${f.movedFrames ?? 0}, quadros: ${f.iframes.map(host).join(', ') || 'nenhum'}`,
     );
   }
   lines.push(`Conectado ao player: ${port ? 'sim' : 'não'}; vídeos vistos pelo player: ${videos.length}; legendas no player: ${videos.some((v) => v.hasTextTracks) ? 'sim' : 'não'}`);
@@ -244,6 +252,7 @@ async function probeFrames(tabId: number): Promise<FrameProbe[]> {
       let shadowHosts = 0;
       let canvases = 0;
       let blankFrames = 0;
+      let movedFrames = 0;
       const iframes: string[] = [];
       const walk = (root: Document | ShadowRoot) => {
         for (const el of Array.from(root.querySelectorAll('*'))) {
@@ -251,8 +260,23 @@ async function probeFrames(tabId: number): Promise<FrameProbe[]> {
           else if (el.tagName === 'CANVAS') canvases++;
           else if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') {
             const src = (el as HTMLIFrameElement).src;
-            if (/^https?:/.test(src)) iframes.push(src);
-            else blankFrames++;
+            if (/^https?:/.test(src)) {
+              iframes.push(src);
+              // Endereço do próprio site, mas o documento dentro é de outro: o quadro mudou de site ao carregar.
+              let sameOrigin = false;
+              try {
+                sameOrigin = new URL(src).origin === location.origin;
+              } catch {
+                /* endereço inválido */
+              }
+              if (sameOrigin) {
+                try {
+                  void (el as HTMLIFrameElement).contentWindow?.location.href;
+                } catch {
+                  movedFrames++;
+                }
+              }
+            } else blankFrames++;
           }
           // chrome.dom só aceita HTMLElement (lança erro em SVG, o que derrubava a procura inteira na 0.4.2).
           let sr: ShadowRoot | null = el.shadowRoot;
@@ -270,10 +294,20 @@ async function probeFrames(tabId: number): Promise<FrameProbe[]> {
         }
       };
       walk(document);
-      return { url: location.href, videos: count, iframes, shadowHosts, canvases, blankFrames };
+      return { url: location.href, videos: count, iframes, shadowHosts, canvases, blankFrames, movedFrames };
     },
   });
   return results.filter((r) => r.result).map((r) => ({ frameId: r.frameId, ...(r.result as Omit<FrameProbe, 'frameId'>) }));
+}
+
+/** Players abertos por LTI (Canvas Studio, Kaltura) levam alguns segundos para carregar: procura de novo, até 2 vezes. */
+async function probeUntilVideo(tabId: number): Promise<FrameProbe[]> {
+  let frames = await probeFrames(tabId);
+  for (let i = 0; i < 2 && !frames.some((f) => f.videos > 0) && frames.some((f) => f.iframes.length || f.blankFrames); i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    frames = await probeFrames(tabId);
+  }
+  return frames;
 }
 
 /**
@@ -292,7 +326,7 @@ async function connect(tabIdArg?: number, fromMenu = false) {
   }
   let frames: FrameProbe[];
   try {
-    frames = await probeFrames(tabId);
+    frames = await probeUntilVideo(tabId);
   } catch {
     return announcer.say(url ? 'O navegador não permitiu acessar esta página.' : NO_ACCESS_HELP);
   }
@@ -307,13 +341,19 @@ async function attachToFrames(tabId: number, frames: FrameProbe[]) {
   const target = frames.filter((f) => f.videos > 0).sort((a, b) => a.frameId - b.frameId)[0];
   if (!target) {
     // Quadros de outros sites ainda sem acesso: oferecer o pedido (um clique = um gesto).
-    const reached = new Set(frames.map((f) => new URL(f.url).origin));
-    pendingFrameOrigins = [...new Set(allIframes.map((u) => new URL(u).origin))].filter((o) => !reached.has(o)).map((o) => `${o}/*`);
+    const all = await chrome.permissions.getAll().catch(() => ({ origins: [] as string[] }));
+    const grantedSet = new Set(all.origins ?? []);
+    const { origins, moved } = framesToRequest(frames, (p) => grantedSet.has('<all_urls>') || grantedSet.has(p));
+    pendingFrameOrigins = origins;
     $('grant-frames').hidden = !pendingFrameOrigins.length;
     if (pendingFrameOrigins.length) {
-      const hosts = pendingFrameOrigins.map((o) => new URL(o.replace('/*', '')).hostname).join(', ');
+      const hosts = [...new Set(pendingFrameOrigins.map(originLabel))].join(', ');
       $('grant-frames').textContent = `Permitir acesso ao player (${hosts})`;
-      return announcer.say(`O vídeo parece estar num quadro de outro site: ${hosts}. Use o botão Permitir acesso ao player.`);
+      return announcer.say(
+        moved
+          ? `O vídeo está num quadro que abre outro serviço, como o Canvas Studio. Use o botão Permitir acesso ao player (${hosts}). O Chrome vai pedir permissão para esses sites; o Videle só lê o vídeo.`
+          : `O vídeo parece estar num quadro de outro site: ${hosts}. Use o botão Permitir acesso ao player.`,
+      );
     }
     await autoSource();
     if (embeddedYoutubeId) return announcer.say('A página tem um vídeo do YouTube embutido. Escolha a fonte YouTube e use Analisar vídeo.');
@@ -341,7 +381,8 @@ async function grantFrames() {
   const ok = await chrome.permissions.request({ origins: pendingFrameOrigins }).catch(() => false);
   if (!ok) return announcer.say('Permissão negada para o player. Nada foi lido dele.');
   try {
-    await attachToFrames(activeTabId, await probeFrames(activeTabId));
+    announcer.say('Permissão dada. Procurando o vídeo no player.');
+    await attachToFrames(activeTabId, await probeUntilVideo(activeTabId));
   } catch {
     announcer.say(NO_ACCESS_HELP);
   }
