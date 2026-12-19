@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.9 — 19/12/2026 (nome da guia)
+- A guia "Descritiva" dos resultados passou a se chamar "Transcrição descritiva", para não confundir com Audiodescrição (escolha de Ani). As guias ficam: Transcrição, Audiodescrição, Transcrição descritiva, Índice e Chat.
+
 ## 0.4.8 — 19/12/2026 (audiodescrição sob demanda ao vivo)
 - Corrigida a inconsistência relatada no Canvas: com o vídeo conectado mas ainda não analisado, "Iniciar audiodescrição" e "Descrever agora" só diziam "Analise o vídeo primeiro". Agora, sem análise (ou num ponto fora do trecho analisado, como depois de uma captura parcial), **Descrever agora descreve na hora o que está na tela**: pausa o vídeo, tira uma imagem da aba, envia ao Gemini com consentimento próprio, fala a descrição e volta a tocar. Acionar de novo enquanto descreve cancela.
 - "Iniciar audiodescrição" sem análise explica o caminho: no modo sob demanda, usar Descrever agora (ao vivo); no modo pausar e descrever, analisar antes (Analisar vídeo ou Capturar enquanto toca).
