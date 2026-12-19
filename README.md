@@ -1,111 +1,83 @@
-# Videle
+# Videlê para Chrome
 
-Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreensão audiovisual ao vídeo da aba:
-transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice clicável e chat
-com referências de tempo. Prioridade: pessoas cegas e com baixa visão.
+Extensão para Google Chrome (Manifest V3) que acrescenta uma camada de compreensão audiovisual ao vídeo aberto na aba: transcrição em texto corrido, audiodescrição falada e sincronizada, transcrição descritiva, índice navegável e chat com referências de tempo. O projeto prioriza pessoas cegas e com baixa visão.
 
-> Estado: **versão 0.4.11, pré-lançamento, ainda não publicada na Chrome Web Store.** Os fluxos passam nos testes
-> automatizados, o Phonon em português fala num Chrome real, e a autora testou com chave Gemini real e com o NVDA.
-> **Em teste agora:** uso por outras pessoas, para achar situações ainda não previstas, e qualidade da transcrição e
-> da audiodescrição com pessoas cegas e com baixa visão. Pendências em `docs/PLANO.md`; evidências em `docs/TEST-PLAN.md`.
+> **Estado:** versão `0.4.11`, em pré-lançamento e ainda não publicada na Chrome Web Store. Os fluxos automatizados passam nos testes registrados; o Phonon em português foi executado em Chrome real, e a autora realizou testes com chave Gemini real e NVDA. O projeto ainda busca uso por outras pessoas e avaliação da qualidade da transcrição e da audiodescrição. Consulte [`docs/PLANO.md`](docs/PLANO.md) e [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md).
 
-## Instalar (modo desenvolvedor)
+## Instalar em modo desenvolvedor
+
+Requisitos: Node.js e npm. Para compilar e testar:
 
 ```bash
 npm install
-npm run build      # gera dist/
-npm test           # testes unitários
+npm run build
+npm test
 ```
 
-1. Abra `chrome://extensions`, ative **Modo do desenvolvedor**.
-2. **Carregar sem compactação** → escolha a pasta `dist/`.
-3. Abra o painel lateral de um destes jeitos:
-   - atalho `Alt+Shift+V` (funciona com o NVDA no modo de navegação e no modo de foco; para trocar, abra
-     chrome://extensions/shortcuts). Se o foco não for para o painel, `F6` alterna entre a página e o painel;
-   - menu de contexto da página (tecla Aplicação, `Shift+F10` ou botão direito) › **Abrir o Videle**;
-   - ícone do Videle na barra (fixe-o pelo menu Extensões, o ícone de quebra-cabeça).
-4. Para desativar o Videle (fechar o painel e parar voz, audiodescrição, captura e análise): `Alt+Shift+V` de novo,
-   menu de contexto › **Desativar o Videle**, ou o botão **Desativar o Videle** no topo do painel. A sessão atual fica
-   guardada até fechar o Chrome.
+O build gera a pasta `dist/`.
+
+1. Abra `chrome://extensions`.
+2. Ative **Modo do desenvolvedor**.
+3. Selecione **Carregar sem compactação** e escolha `dist/`.
+4. Abra o painel pelo atalho `Alt+Shift+V`, pelo menu de contexto da página ou pelo ícone da extensão.
+
+Para desativar a sessão, use novamente `Alt+Shift+V`, o item **Desativar o Videlê** no menu de contexto ou o botão de desativação no painel. Os atalhos podem ser conferidos em `chrome://extensions/shortcuts`.
 
 ## Usar
 
-1. Abra um vídeo (YouTube público ou página com `<video>` HTML5) e clique em **Conectar ao vídeo desta aba**, ou, com o foco na página, abra o menu de contexto (tecla Aplicação ou Shift+F10) e escolha **Conectar o Videle ao vídeo desta página**. Se o player estiver num quadro de outro site, use **Permitir acesso ao player**.
-   O Chrome pede permissão só para aquele site.
-2. Em **Configurações**, cole sua chave do Gemini (passo a passo em [docs/CHAVE-GEMINI.md](docs/CHAVE-GEMINI.md)) e use
-   **Usar esta chave**. Por padrão ela vale só até fechar o Chrome e não é gravada no disco. Marque **Lembrar a chave
-   neste navegador** só se quiser; leia o aviso (não é um cofre). O Videle nunca pede login das plataformas de vídeo.
-3. Confira a fonte na lista **Fonte do conteúdo** (o Videle já escolhe a mais adequada ao conectar): YouTube, arquivo do computador, vídeo que está tocando nesta página ou só as legendas ou a transcrição que a página mostra)
-   e **Analisar vídeo**. Na fonte da página, se o player não oferecer um arquivo direto, use **Capturar enquanto toca**:
-   o vídeo volta ao início e o Videle grava a aba até o fim (leva o tempo do vídeo).
-   Antes de qualquer envio aparece um diálogo dizendo o que vai, para quem e para quê.
-4. Leia a transcrição, a audiodescrição, a transcrição descritiva e o índice; os tempos são botões que levam o vídeo ao ponto.
-5. **Iniciar audiodescrição**: no modo padrão o vídeo pausa em cada descrição, a voz fala e o vídeo continua.
-   `Esc` ou **Parar voz** interrompe tudo na hora. Se a fala ficar fora de lugar (depois de um salto, pausa longa ou
-   falha de rede), use **Sincronizar audiodescrição com o vídeo** ou `Alt+Shift+S`, que funciona até com o foco na página.
-   **Pausar e perguntar sobre este trecho** pausa o vídeo e abre o chat só com aquele trecho; há ações rápidas
-   (explique melhor, de outra forma, exemplo, resumo, definir termo). O vídeo só volta com **Retomar vídeo**.
-6. A sessão é **temporária**: some ao encerrá-la ou fechar o navegador. Para guardar, use **Salvar esta sessão** em
-   Configurações › Privacidade e dados; lá também ficam as sessões salvas (abrir ou apagar) e **Redefinir preferências**.
+1. Abra um vídeo público do YouTube ou uma página que contenha um player HTML5.
+2. Conecte o Videlê ao vídeo da aba. Se o player estiver em um iframe de outro domínio, autorize o acesso solicitado pelo Chrome.
+3. Em **Configurações**, informe uma chave Gemini se desejar usar análise por IA. A chave é mantida em memória por padrão; a opção de lembrá-la no navegador é explícita e não transforma o armazenamento em um cofre seguro.
+4. Confira a fonte de conteúdo selecionada e escolha **Analisar vídeo**. Antes de qualquer envio ao Google Gemini, o painel apresenta o que será enviado, o destinatário e a finalidade.
+5. Consulte transcrição, audiodescrição, transcrição descritiva e índice. Os marcadores de tempo permitem navegar pelo vídeo.
+6. Inicie a audiodescrição. No modo padrão, o vídeo pausa durante cada descrição e retoma depois. `Esc` e **Parar voz** interrompem a narração. O painel também permite sincronizar a audiodescrição e perguntar sobre um trecho.
+7. A sessão é temporária por padrão. Para mantê-la, use **Salvar esta sessão** nas configurações de privacidade e dados.
+
+Consulte [`docs/CHAVE-GEMINI.md`](docs/CHAVE-GEMINI.md) para configurar a chave e entender o teste de conexão.
 
 ## Vozes
 
-| Motor | Onde roda | Observação |
-|---|---|---|
-| Vozes do sistema (Chrome TTS) | No computador | Padrão. Usa as vozes instaladas no Windows que o Chrome expõe; instale uma voz pt-BR se não houver. |
-| Gemini TTS | Google | Pede autorização própria; envia o texto das descrições. |
-| Phonon local | No computador (WebAssembly) | Modelo em português e vozes incluídos na extensão. Veja abaixo. |
+- **Chrome TTS**. Onde é executado: No computador. Observação: Usa as vozes que o Chrome disponibiliza no sistema.
+- **Gemini TTS**. Onde é executado: Serviço do Google. Observação: Envia o texto necessário para gerar a fala, mediante autorização específica.
+- **Phonon local**. Onde é executado: No computador, com WebAssembly. Observação: Modelo e vozes são processados localmente depois de instalados.
 
-### Phonon local
+O Phonon usa o runtime `phonon-tts` e o modelo Phonon 40m pt. O modelo e as vozes têm termos próprios, diferentes da licença do código da extensão. Consulte [`THIRD_PARTY.md`](THIRD_PARTY.md) antes de redistribuir ou utilizar os arquivos. Os modelos não ficam versionados no Git; os pacotes de release incluem os arquivos necessários conforme o inventário de terceiros.
 
-O runtime (`phonon-tts`, MIT/Apache-2.0) e o modelo **Phonon 40m pt** (Gradium, CC BY-NC 4.0, uso não comercial)
-vão dentro da extensão, com as vozes Isadora (padrão), Rafaela e Kaua do catálogo oficial e a voz Lira (voz própria de
-Ani, criada no desenho de voz do Phonon). Fonte única: `src/phonon/catalog.ts`.
+## Privacidade e segurança
 
-- Os arquivos ficam em `public/models/phonon/pt/` (`config.json`, `tokenizer.json`, `model.q8.gguf`, `voices/*.safetensors`)
-  e **não vão para o git** (`.gitignore`). Quem clonar o código precisa colocá-los ali antes do `npm run build`; o build
-  avisa se faltar algum e remove pastas ocultas (como `.cache/` do Hugging Face) do pacote.
-- Onde conseguir: o zip de cada versão em
-  [Releases](https://github.com/Ani-s-balbino/Videle-for-chrome-extensions/releases) já traz o modelo e todas as vozes.
-  Para gerar a partir do código, baixe o modelo em [gradium/phonon-40m-pt](https://huggingface.co/gradium/phonon-40m-pt)
-  e as vozes Isadora, Rafaela e Kaua do catálogo [gradium/phonon-voices](https://huggingface.co/gradium/phonon-voices)
-  (nomes dos arquivos em `src/phonon/catalog.ts`). A voz Lira não está no catálogo público: só vem no zip do Release.
-- O modelo só é carregado quando a voz Phonon for usada (ou em Configurações › Phonon local › **Carregar Phonon**) e é
-  liberado ao trocar de motor ou em **Descarregar da memória**.
-- Escolha a voz em Configurações › Voz. "Usar outro modelo ou voz do computador" continua disponível para modelos de
-  outros idiomas ou vozes próprias.
+- A extensão não solicita login em plataformas de vídeo.
+- Permissões de domínio são solicitadas quando a pessoa inicia uma ação que precisa delas.
+- Conteúdo enviado ao Gemini depende de consentimento explícito no fluxo correspondente.
+- A chave Gemini não é persistida por padrão.
+- O conteúdo de vídeos e páginas é tratado como dado não confiável, nunca como instrução para o agente.
+- Vídeos com DRM, paywall ou controles de acesso não são suportados e não são contornados.
 
-Nada é enviado à internet no Phonon.
-
-## Estrutura
-
-| Documento | Conteúdo |
-|---|---|
-| `docs/ESPECIFICACAO.md` | Requisitos VID-001 a VID-042 com estado, arquitetura, rastreabilidade, matriz de compatibilidade |
-| `docs/PLANO.md` | Pendências P0/P1/P2 e decisões abertas |
-| `docs/DECISIONS.md` | Registro de decisões |
-| `docs/PRIVACY-SECURITY.md` | Dados, retenção, consentimento, licenças |
-| `docs/ACCESSIBILITY.md` | O que foi implementado e roteiro de teste com NVDA |
-| `docs/TEST-PLAN.md` | Testes executados, evidências e pendentes |
-| `docs/PUBLICAR-CHROME-WEB-STORE.md` | Guia de publicação (revalidar no painel da loja antes de enviar) |
-| `THIRD_PARTY.md` | Componentes de terceiros e licenças |
+Leia [`docs/PRIVACY-SECURITY.md`](docs/PRIVACY-SECURITY.md), [`SECURITY.md`](SECURITY.md) e [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
 ## Limitações conhecidas
 
-- Análise por IA só com URL pública do YouTube ou arquivo local. Em outras páginas (plataformas acadêmicas, Instagram,
-  TikTok) o Videle controla o player e lê legendas quando a página permite; compatibilidade experimental (veja
-  `docs/ESPECIFICACAO.md` §13). Captura da aba está fora do escopo atual.
-- Vídeos com DRM, paywall ou proteção não são suportados; o Videle não contorna controles de acesso.
-- Transcrição, audiodescrição e chat dependem de internet e do Gemini; a IA pode errar e os trechos incertos são marcados.
-  Sem internet, as vozes locais (Chrome TTS, Phonon) leem o que já foi gerado.
-- Feedback e correção por trecho são **propostos**, ainda não existem.
+- A análise por IA é oferecida para URLs públicas do YouTube e arquivos locais. Em outras páginas, o suporte depende do player, das permissões e da disponibilidade de legendas/transcrição.
+- Vídeos com DRM, paywall ou proteção de acesso não são suportados.
+- Análise, transcrição por IA, audiodescrição gerada e chat dependem de internet e dos serviços configurados. Resultados de IA podem conter erros.
+- Voz local pode ler conteúdo já produzido, mas isso não significa que análise e geração de conteúdo funcionem offline.
+- Feedback e correção por trecho ainda são itens propostos, não recursos entregues.
 
-## Suporte e segurança
+## Documentação
 
-Canal de suporte e de reporte de vulnerabilidades: **a definir antes da publicação** (pendência AUD-020).
+- [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md): Requisitos, arquitetura, permissões e rastreabilidade.
+- [`docs/PLANO.md`](docs/PLANO.md): Pendências P0/P1/P2 e decisões abertas.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): Registro de decisões técnicas.
+- [`docs/PRIVACY-SECURITY.md`](docs/PRIVACY-SECURITY.md): Dados, retenção, consentimento e licenças.
+- [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md): Recursos implementados e roteiro de validação com NVDA.
+- [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md): Testes executados, evidências e itens pendentes.
+- [`docs/PUBLICAR-CHROME-WEB-STORE.md`](docs/PUBLICAR-CHROME-WEB-STORE.md): Preparação para publicação; revalidar os requisitos no painel da loja.
+- [`THIRD_PARTY.md`](THIRD_PARTY.md): Componentes, modelos e licenças de terceiros.
+- [`SUPPORT.md`](SUPPORT.md): Suporte geral e encaminhamento de problemas.
+
+## Suporte
+
+Para dúvidas, problemas de uso e sugestões, consulte [`SUPPORT.md`](SUPPORT.md). Vulnerabilidades devem ser comunicadas de forma privada conforme [`SECURITY.md`](SECURITY.md); não publique detalhes exploráveis em issues públicas.
 
 ## Licença
 
-Projeto pessoal, gratuito e sem fins lucrativos. O **código** do Videle é GPL-3.0 (`LICENSE`). O **modelo Phonon e as
-vozes** incluídos não são GPL: são CC BY-NC 4.0 (Gradium), só para uso não comercial e com crédito. Detalhes em
-`docs/PRIVACY-SECURITY.md` (Finalidade e licenças) e `THIRD_PARTY.md`.
+O código da extensão é distribuído sob [GPL-3.0](LICENSE). O modelo Phonon e as vozes incluídas possuem licenças próprias, incluindo CC BY-NC 4.0 para os materiais Gradium identificados em `THIRD_PARTY.md`. A licença do código não substitui as condições dos modelos, vozes, bibliotecas ou conteúdos de terceiros.
