@@ -36,7 +36,7 @@ export function pickMimeType(isSupported: (t: string) => boolean): string {
   return '';
 }
 
-function streamIdFor(tabId: number): Promise<string> {
+export function streamIdFor(tabId: number): Promise<string> {
   return new Promise((resolve, reject) => {
     chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (id) => {
       const err = chrome.runtime.lastError;

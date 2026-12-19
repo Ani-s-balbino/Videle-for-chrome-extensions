@@ -71,7 +71,7 @@ export function parseGoogleError(bodyText: string): { status: string; reason: st
 
 /** Prova de que o usuário autorizou o envio para esta finalidade. */
 export interface ConsentToken {
-  purpose: 'analysis' | 'chat' | 'tts';
+  purpose: 'analysis' | 'chat' | 'tts' | 'frame';
   grantedAt: number;
 }
 
@@ -310,6 +310,26 @@ export async function analyzeVideo(
     }
     throw e;
   }
+}
+
+/** Descrição de um quadro (imagem da tela agora) para a audiodescrição sob demanda ao vivo. */
+export function buildFrameRequest(jpegBase64: string, instruction: string, userText: string): Json {
+  return {
+    systemInstruction: { parts: [{ text: instruction }] },
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: jpegBase64 } }, { text: userText }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 400 },
+  };
+}
+
+export async function describeFrame(
+  _consent: ConsentToken & { purpose: 'frame' },
+  model: string,
+  instruction: string,
+  jpegBase64: string,
+  userText: string,
+  opts: CallOptions,
+): Promise<string> {
+  return extractText(await postJson(generateContentUrl(model), buildFrameRequest(jpegBase64, instruction, userText), opts));
 }
 
 export async function chat(
