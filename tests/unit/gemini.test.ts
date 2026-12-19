@@ -153,3 +153,14 @@ describe('deleteUploadedFile', () => {
     });
   });
 });
+
+describe('buildFrameRequest (audiodescrição ao vivo)', () => {
+  it('envia a imagem JPEG e o pedido, sem esquema JSON', async () => {
+    const { buildFrameRequest } = await import('../../src/providers/gemini');
+    const req = buildFrameRequest('QUJD', 'instr', 'Momento 01:00') as any;
+    expect(req.systemInstruction.parts[0].text).toBe('instr');
+    expect(req.contents[0].parts[0]).toEqual({ inlineData: { mimeType: 'image/jpeg', data: 'QUJD' } });
+    expect(req.contents[0].parts[1].text).toBe('Momento 01:00');
+    expect(req.generationConfig.responseMimeType).toBeUndefined();
+  });
+});

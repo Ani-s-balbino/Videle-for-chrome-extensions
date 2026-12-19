@@ -1,6 +1,6 @@
 {
   "name": "videle",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "private": true,
   "description": "Extensão Chrome de transcrição e audiodescrição de vídeos",
   "license": "GPL-3.0-only",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8 — 19/12/2026 (audiodescrição sob demanda ao vivo)
+- Corrigida a inconsistência relatada no Canvas: com o vídeo conectado mas ainda não analisado, "Iniciar audiodescrição" e "Descrever agora" só diziam "Analise o vídeo primeiro". Agora, sem análise (ou num ponto fora do trecho analisado, como depois de uma captura parcial), **Descrever agora descreve na hora o que está na tela**: pausa o vídeo, tira uma imagem da aba, envia ao Gemini com consentimento próprio, fala a descrição e volta a tocar. Acionar de novo enquanto descreve cancela.
+- "Iniciar audiodescrição" sem análise explica o caminho: no modo sob demanda, usar Descrever agora (ao vivo); no modo pausar e descrever, analisar antes (Analisar vídeo ou Capturar enquanto toca).
+- Repetir última repete também a descrição ao vivo.
+- Novo texto de ajuda na seção Audiodescrição falada.
+
 ## 0.4.7 — 19/12/2026 (Canvas: botão do Studio sempre; diagnóstico acusa arquivos antigos)
 - No teste da 0.4.6 no Canvas da PUC Minas, o diagnóstico dizia 0.4.6 mas o painel ainda rodava o código da 0.4.5 (faltava a linha "quadros que mudaram de site"): a pasta da extensão ficou com arquivos antigos. Agora o diagnóstico compara a versão do painel com a do manifesto e avisa quando não batem.
 - Em página do Canvas (instructure.com ou com o quadro sso.canvaslms.com) sem vídeo encontrado, o botão "Permitir acesso ao player (Canvas Studio, …)" aparece sempre, mesmo que o quadro do Studio ainda não tenha sido marcado como "mudou de site".

@@ -21,6 +21,7 @@ import { ANALYSIS_TIMEOUT_MS, CHAT_TIMEOUT_MS, INLINE_LIMIT_BYTES } from '../pro
 import {
   analyzeVideo,
   chat as geminiChat,
+  describeFrame,
   checkKey,
   deleteUploadedFile,
   GeminiError,
@@ -28,7 +29,8 @@ import {
   type ConsentToken,
   type VideoInput,
 } from '../providers/gemini';
-import { analysisInstruction, chatInstruction } from '../providers/prompts';
+import { analysisInstruction, chatInstruction, frameInstruction } from '../providers/prompts';
+import { grabTabFrame } from '../capture/frame-grab';
 import { cuesToSegments } from '../session/captions';
 import { extractTimedLines, MIN_TRANSCRIPT_LINES, timedLinesToCues, type TimedLine } from '../capture/page-transcript';
 import { buildChatContext, buildFocusedContext, extractTimestampRefs } from '../session/chat-context';
@@ -107,6 +109,7 @@ const scheduler = new DescriptionScheduler({
   playVideo: () => send({ kind: 'play' }),
   now: () => performance.now(),
   onSpeaking: (seg) => {
+    if (seg) lastWasLive = false;
     $('now-speaking').textContent = seg ? `Descrevendo ${formatMs(seg.startMs)}: ${seg.text}` : '';
     document.querySelectorAll('.speaking').forEach((el) => el.classList.remove('speaking'));
     if (seg) document.querySelector(`[data-segment="${seg.id}"]`)?.classList.add('speaking');
@@ -197,7 +200,7 @@ interface FrameProbe {
   movedFrames?: number;
 }
 /** Versão do código do painel, conferida com o manifesto no diagnóstico. */
-const PANEL_VERSION = '0.4.7';
+const PANEL_VERSION = '0.4.8';
 /** Resultado da última procura nos quadros, para o diagnóstico. */
 let lastProbe: FrameProbe[] = [];
 
@@ -1028,13 +1031,108 @@ async function toggleAd() {
     updateAdButton();
     return announcer.say('Audiodescrição automática desativada.');
   }
-  if (!session?.segments.some((s) => s.type === 'description')) return announcer.say('Não há audiodescrição nesta sessão. Analise o vídeo primeiro.');
+  const mode0 = $<HTMLSelectElement>('sync-mode').value;
+  if (!hasDescriptions()) {
+    // Sem análise não há descrições prontas: o modo sob demanda funciona ao vivo; o automático precisa da análise.
+    return announcer.say(
+      mode0 === 'on-demand'
+        ? 'Sem análise do vídeo, a audiodescrição sob demanda é ao vivo: use Descrever agora quando quiser, e o Videle descreve o que está na tela naquele momento.'
+        : 'Para pausar e descrever sozinho, o Videle precisa analisar o vídeo antes: use Analisar vídeo, ou Capturar enquanto toca. Enquanto isso, Descrever agora descreve o que está na tela naquele momento.',
+    );
+  }
   if (!port) return announcer.say('Conecte o Videle ao vídeo para sincronizar a audiodescrição.');
   if (!(await ensureVoiceReady())) return;
   const mode = $<HTMLSelectElement>('sync-mode').value as Preferences['voice']['syncMode'];
   scheduler.start(mode);
   updateAdButton();
   announcer.say(mode === 'pause' ? 'Audiodescrição ativada. O vídeo pausará em cada descrição.' : 'Audiodescrição sob demanda ativada. Use Descrever agora.');
+}
+
+function hasDescriptions(): boolean {
+  return !!session?.segments.some((s) => s.type === 'description');
+}
+
+/** O ponto atual do vídeo está fora do trecho analisado (ex.: captura parcial): as descrições prontas não valem aqui. */
+function outsideCoverage(ms: number): boolean {
+  const c = session?.coverage;
+  return !!c && (ms < c.analyzedFromMs - 2000 || ms > c.analyzedToMs + 2000);
+}
+
+// ---------- Audiodescrição ao vivo (Descrever agora sem análise, ou fora do trecho analisado) ----------
+let liveController: AbortController | null = null;
+let lastLive: Segment | null = null;
+/** A última fala foi uma descrição ao vivo (Repetir última repete ela). */
+let lastWasLive = false;
+
+/**
+ * Descreve o que está na tela agora: um quadro da aba vai ao Gemini (com consentimento próprio) e a resposta é
+ * falada. O vídeo pausa durante a descrição e volta a tocar depois, se estava tocando.
+ * Precisa ser chamada direto do clique: a primeira chamada assíncrona é a da captura da aba.
+ */
+async function describeLive() {
+  if (liveController) {
+    liveController.abort();
+    return announcer.say('Descrição cancelada.');
+  }
+  if (recording) return announcer.say('Durante a captura, Descrever agora fica indisponível. Pare ou descarte a captura primeiro.');
+  const tabId = port ? connectedTabId : activeTabId;
+  if (tabId == null) return announcer.say('Não encontrei a aba do vídeo.');
+  const at = currentPlayerState();
+  const wasPlaying = !!port && !!at && !at.paused && !at.ended;
+  const resume = () => {
+    if (wasPlaying) send({ kind: 'play' });
+  };
+  let frame: Blob;
+  try {
+    frame = await grabTabFrame(tabId);
+  } catch (e) {
+    return announcer.say(e instanceof CaptureError ? e.message : 'Não consegui ver a tela da aba.');
+  }
+  if (wasPlaying) send({ kind: 'pause' });
+  const apiKey = await requireKey();
+  if (!apiKey) return resume();
+  if (!consents.frame) {
+    const ok = await askConsent(consentDialog, {
+      title: 'Descrever a tela com o Gemini?',
+      data: 'Uma imagem da aba no momento em que você usa Descrever agora (o quadro do vídeo e o que mais estiver visível na página), o título e o tempo do vídeo. Sem som. Vale para as próximas vezes nesta abertura do painel.',
+      recipient: `Google — Gemini API, modelo ${prefs.analysisModel}`,
+      purpose: 'Audiodescrição sob demanda do que está na tela agora.',
+    });
+    if (!ok) {
+      resume();
+      return announcer.say('Nada foi enviado.');
+    }
+    consents.frame = { purpose: 'frame', grantedAt: Date.now() };
+  }
+  if (!(await ensureVoiceReady())) return resume();
+  const controller = new AbortController();
+  liveController = controller;
+  const t = at?.currentMs ?? 0;
+  announcer.say('Descrevendo o que está na tela.');
+  try {
+    const title = selectedVideo()?.title || pageTitle;
+    const text = (
+      await describeFrame(
+        consents.frame as ConsentToken & { purpose: 'frame' },
+        prefs.analysisModel,
+        frameInstruction($<HTMLSelectElement>('lang').value),
+        await blobToBase64(frame),
+        `Vídeo "${title.slice(0, 200)}", momento ${formatMs(t)}. Descreva o que aparece agora.`,
+        { apiKey, signal: controller.signal, timeoutMs: CHAT_TIMEOUT_MS },
+      )
+    ).trim();
+    if (!text) throw new Error('vazio');
+    lastLive = { id: newId('live'), type: 'description', startMs: t, endMs: t, text };
+    $('now-speaking').textContent = `Descrição ao vivo em ${formatMs(t)}: ${text}`;
+    lastWasLive = true;
+    await engines[prefs.voice.engine].speak(text, prefs.voice, controller.signal);
+  } catch (err) {
+    if (controller.signal.aborted) return;
+    announcer.say(err instanceof GeminiError ? geminiErrorText(err) : 'Não consegui descrever a tela agora.');
+  } finally {
+    liveController = null;
+    if (!controller.signal.aborted) resume();
+  }
 }
 
 async function speakOne(seg: Segment) {
@@ -1446,12 +1544,18 @@ async function init() {
 
   $('ad-toggle').addEventListener('click', () => void toggleAd());
   $('ad-now').addEventListener('click', async () => {
-    if (!session) return announcer.say('Analise um vídeo primeiro.');
+    // Sem descrições prontas, ou fora do trecho analisado: descreve a tela ao vivo.
+    const at = currentPlayerState();
+    if (liveController || !hasDescriptions() || (at && outsideCoverage(at.currentMs))) return void describeLive();
     if (!(await ensureVoiceReady())) return;
-    if (!scheduler.describeNow()) announcer.say('Não há descrição até este ponto do vídeo.');
+    if (!scheduler.describeNow()) announcer.say('Não há descrição pronta até este ponto do vídeo. Use Descrever agora de novo em outro momento, ou analise o vídeo.');
   });
   $('ad-repeat').addEventListener('click', async () => {
     if (!(await ensureVoiceReady())) return;
+    if (lastLive && lastWasLive) {
+      $('now-speaking').textContent = `Descrição ao vivo em ${formatMs(lastLive.startMs)}: ${lastLive.text}`;
+      return void engines[prefs.voice.engine].speak(lastLive.text, prefs.voice, new AbortController().signal).catch(() => undefined);
+    }
     if (!scheduler.repeat()) announcer.say('Nenhuma descrição foi falada ainda.');
   });
   $('ad-sync').addEventListener('click', syncAd);
