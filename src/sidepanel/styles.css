@@ -6,6 +6,7 @@
   --accent: #6D3F67;
   --accent-fg: #FFFFFF;
   --danger: #A02F42;
+  --danger-fg: #FFFFFF;
   --border: color-mix(in srgb, CanvasText 38%, Canvas);
   --focus: #805B1D;
 }
@@ -14,6 +15,7 @@
     --accent: #C69AC0;
     --accent-fg: #211A22;
     --danger: #F0A0AC;
+    --danger-fg: #4C2B35;
     --focus: #E7C47E;
   }
 }
@@ -34,7 +36,7 @@ input[type=text], input[type=password], input[type=search], select, textarea { w
 button { font: inherit; padding: .4rem .7rem; border-radius: .35rem; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); cursor: pointer; min-height: 2.25rem; }
 button[aria-disabled=true], button:disabled { opacity: .55; cursor: not-allowed; }
 button[aria-pressed=true] { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); }
-button.danger { background: var(--danger); border-color: var(--danger); }
+button.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
 button.link { background: transparent; color: var(--accent); border: 0; padding: 0 .2rem; min-height: auto; text-decoration: underline; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 fieldset { border: 1px solid var(--border); border-radius: .35rem; } legend { padding: 0 .25rem; }
