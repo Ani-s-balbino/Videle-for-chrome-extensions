@@ -1,0 +1,50 @@
+name: Videle — quality and build
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "manifest.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/quality.yml"
+  push:
+    branches: ["master"]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "manifest.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/quality.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Typecheck, unit tests and extension build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+      - name: Setup Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build Chrome extension
+        run: npm run build
